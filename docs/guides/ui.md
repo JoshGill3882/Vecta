@@ -273,10 +273,10 @@ Several things here are easy to get wrong.
 Do **not** debounce the input.
 Filtering an array already in memory is sub-millisecond; a debounce would only add latency the user can feel.
 
-## Searching the Categories page
+## Searching and sorting the Categories page
 
-The Categories page is searched **in the browser**, like the task list and for the same reason: `app/(app)/categories/page.tsx` already hands `CategoriesView` every category, so a search costs no request and needs no debounce.
-Nothing of it reaches the URL or the server, and leaving the page forgets it.
+The Categories page is searched and sorted **in the browser**, like the task list and for the same reason: `app/(app)/categories/page.tsx` already hands `CategoriesView` every category and its task count, so neither costs a request, and the search needs no debounce.
+Nothing of the search reaches the URL or the server, and leaving the page forgets it; the order is remembered.
 
 - **The matching lives in `src/features/categories/lib/category-search.ts`**, as the task list's lives in `task-search.ts`, so its cases are tested by calling `narrowCategories` rather than by rendering the page.
 - **The category being edited stays in the list until its editor closes**, whatever its name now says.
@@ -287,6 +287,20 @@ Nothing of it reaches the URL or the server, and leaving the page forgets it.
 - **The count is announced** as the task list's is: the line under the heading is always mounted with `role="status"`, and only its text changes.
 - **A search that matches nothing says so inside the list's card**, naming the search, with a Clear search button that sends focus back to the box, since the button disappears once pressed.
 - **The chip marks the match** through its `needle` prop, with the same `Highlight` the task cards and log rows use, so the name keeps the chip's colour and still reads as one string.
+- **The Sort menu sits beside the search**: the shared `SortMenu` (see [Remembering a preference](#remembering-a-preference)), given the four orders in `CATEGORY_SORTS` from `src/features/categories/lib/category-sort.ts`.
+  Like the search box, it appears once there is a category.
+- **The order applies to whatever the search leaves.**
+  `sortCategories` is handed what `narrowCategories` returns, so typing changes which categories are listed and never their order.
+- **Names compare through one `Intl.Collator`**, with an explicit locale and `sensitivity: "base"`, so case and accents are ignored and the server and the browser agree.
+  It is built once at module scope rather than passing options to `localeCompare`, which would build a collator for every comparison.
+  Names are unique only exactly, so "Work" and "work" can both exist; the collator calls them equal, and they fall back to comparing code units, so their order never depends on the order the database returned them in.
+- **The task-count orders count every task, open or closed**, as the count on each row does, and settle a tie by name, A-Z, whichever way the counts run.
+- **The order is remembered** in the `vecta_category_sort` cookie, through `createPersistedValue` as the task list's is.
+  The route reads it with `readPreferenceCookie` and passes it down as `initialSort`, so the server renders the list in that order and the first paint is already right.
+- **A category just created or renamed takes its place once its editor closes.**
+  The editor asks for the fresh list and closes in the same effect, so the list it re-sorts never has a form open in it.
+- **Below 720px the Sort button shows only its icon**, a square the height of the search box, so the two keep to one row as the other pages' phone toolbars do, with no sheet for a single control.
+  The order's name is hidden with CSS there, and the button's `aria-label` still names it.
 
 ## The Logs page
 
@@ -451,7 +465,7 @@ How retention itself works is in [Logging](./logging.md#retention).
 A preference that survives a reload goes through `createPersistedValue` in
 [`src/shared/hooks/use-persisted-value.ts`](../../src/shared/hooks/use-persisted-value.ts).
 It takes a cookie name, a parser and a fallback, and hands back a hook.
-Both the collapsed sections and the sort order are built from it, and the next one should be too — not because the duplication is long, but because most of its parts are subtle and none of them fails loudly:
+The task list's collapsed sections and sort order and the Categories page's sort order are all built from it, and the next one should be too — not because the duplication is long, but because most of its parts are subtle and none of them fails loudly:
 
 - **A cookie, because the server renders these preferences.**
   A cookie arrives with the request, so the first paint is already correct.
@@ -480,5 +494,12 @@ Cookies are prefixed `vecta_`, scoped to `path=/`, set `SameSite=Lax`, and marke
 Nothing migrates a renamed cookie: a preference reverting to its default once is judged cheaper than carrying migration code for it.
 
 **Sorting is not narrowing, and runs after it.**
-The order applies within each status bucket, so sections keep their fixed order while their contents reorder.
+On the task list the order applies within each status bucket, so sections keep their fixed order while their contents reorder.
 The comparators live in [`src/features/tasks/lib/task-sort.ts`](../../src/features/tasks/lib/task-sort.ts) and compare titles with `localeCompare` against an explicit locale — a plain `<` puts every capital before every lowercase letter, and leaving the locale to the runtime lets the server and the client disagree about collation, which is a hydration mismatch in the markup rather than in any stored value.
+The Categories page's comparators follow the same rule; see [Searching and sorting the Categories page](#searching-and-sorting-the-categories-page).
+
+**Every Sort menu is the shared `SortMenu`** (`src/shared/components/sort-menu.tsx`), so the task list's and the Categories page's cannot drift apart.
+The page passes its own list of orders, the chosen one and a setter.
+The button shows the chosen order's name rather than a static "Sort", so an order picked weeks ago explains itself, and its `aria-label` adds "Sort:" in front, since a name such as "Most tasks" alone does not say what the button does.
+The menu is headed Sort by, ticks the chosen order, and closes once one is picked.
+A pick is looked up in the page's orders rather than cast, so only an order the page offered reaches the setter.
