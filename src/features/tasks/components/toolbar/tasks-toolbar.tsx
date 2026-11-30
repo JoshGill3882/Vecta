@@ -1,13 +1,13 @@
 "use client";
 
 import { SearchField } from "@/src/shared/components/search-field";
+import { SortMenu } from "@/src/shared/components/sort-menu";
 import type { CategoryDTO } from "@/src/shared/lib/dtos/categories";
 import { CategoryFilter } from "@/src/features/tasks/components/toolbar/category-filter";
 import { DueFilter } from "@/src/features/tasks/components/toolbar/due-filter";
 import { FilterSheet } from "@/src/features/tasks/components/toolbar/filter-sheet";
-import { SortMenu } from "@/src/features/tasks/components/toolbar/sort-menu";
 import type { DueBucket } from "@/src/features/tasks/lib/due-date";
-import type { TaskSort } from "@/src/features/tasks/lib/task-sort";
+import { TASK_SORTS, type TaskSort } from "@/src/features/tasks/lib/task-sort";
 
 /** DOM id of the task list's search box.
  *
@@ -83,7 +83,7 @@ export function TasksToolbar({
           selected={selectedCategoryIds}
           onSelectedChange={onSelectedCategoryIdsChange}
         />
-        <SortMenu value={sort} onChange={onSortChange} />
+        <SortMenu options={TASK_SORTS} value={sort} onChange={onSortChange} />
       </div>
     </div>
   );
