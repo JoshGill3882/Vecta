@@ -30,6 +30,10 @@ export interface SortOption<T extends string> {
  *
  * Radio rows rather than checkboxes, because exactly one order applies - and
  * choosing one closes the menu, since there is nothing further to pick.
+ *
+ * Below 720px, where the other toolbars fold into one square button beside the
+ * search box, it shows only its icon and keeps to the search box's row. The
+ * chosen order is then in its screen-reader name and the menu's tick alone.
  */
 export function SortMenu<T extends string>({
   options,
@@ -48,12 +52,16 @@ export function SortMenu<T extends string>({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="outline" aria-label={`Sort: ${active.label}`}>
+        <Button
+          variant="outline"
+          aria-label={`Sort: ${active.label}`}
+          className="max-[720px]:size-9 max-[720px]:px-0 max-[720px]:pointer-coarse:size-11"
+        >
           <ArrowUpDown aria-hidden />
-          {active.label}
+          <span className="max-[720px]:hidden">{active.label}</span>
           <ChevronDownIcon
             aria-hidden
-            className="text-text-3 transition-transform duration-150 group-aria-expanded/button:rotate-180"
+            className="text-text-3 transition-transform duration-150 group-aria-expanded/button:rotate-180 max-[720px]:hidden"
           />
         </Button>
       </DropdownMenuTrigger>
