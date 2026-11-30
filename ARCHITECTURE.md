@@ -32,7 +32,7 @@ src/
       components/         Sliced by surface once past one list
         list/ toolbar/ dialog/
       hooks/  lib/
-    categories/           Components only; too small to need slices
+    categories/           Components, hooks and lib; too small for slices
     logs/                 The Logs page: actions, components, and lib for its wording, dates and addresses
     auth/                 Login and logout actions, the form
   shared/                 Used by more than one feature, or owned by none
@@ -349,12 +349,12 @@ The job marks everything reachable from a protected tag and sweeps only what is 
 Some identifiers carry the product's name but are kept outside this repository, in browsers, in self-hosters' `.env` files and in Docker.
 Renaming one costs every existing install something, so they keep their names whatever the product is called, and a rename changes only what users see:
 
-| Identifier                           | Kept in                                                  | Renaming it would                                                     |
-| ------------------------------------ | -------------------------------------------------------- | --------------------------------------------------------------------- |
-| `Vecta-Auth`                         | the session cookie, `src/shared/lib/session.ts`          | sign every browser out                                                |
-| `vecta_task_sort`, `vecta_collapsed` | cookies holding the task list's sort and folded sections | reset each browser's sort and folded sections                         |
-| `VECTA_*` variables                  | self-hosters' `.env` files                               | leave each setting ignored, with nothing to say so                    |
-| `vecta_app-data`, `vecta_db-data`    | Docker volume names, set in both compose files           | start every install on a new, empty volume, with its data left behind |
+| Identifier                                                  | Kept in                                                                                  | Renaming it would                                                     |
+| ----------------------------------------------------------- | ---------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| `Vecta-Auth`                                                | the session cookie, `src/shared/lib/session.ts`                                          | sign every browser out                                                |
+| `vecta_task_sort`, `vecta_collapsed`, `vecta_category_sort` | cookies holding the task list's sort and folded sections, and the Categories page's sort | reset each browser's sorts and folded sections                        |
+| `VECTA_*` variables                                         | self-hosters' `.env` files                                                               | leave each setting ignored, with nothing to say so                    |
+| `vecta_app-data`, `vecta_db-data`                           | Docker volume names, set in both compose files                                           | start every install on a new, empty volume, with its data left behind |
 
 The image path, `ghcr.io/joshgill3882/vecta`, is the exception: it has to move with a rename, because it is where the image is published.
 An install picks up a new path by replacing its compose file, which loses it nothing.

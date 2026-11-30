@@ -14,10 +14,14 @@ Internal refactors that change nothing observable are not listed.
 - **Search the Categories page by name.** Once there is a category, a search box below the heading narrows the list as you type, ignoring case, and marks what it matched in each name.
   The line under the heading says how many categories match, such as "3 of 12 categories", and a search that matches nothing says so, with a **Clear search** button.
   `/` jumps to the box from anywhere on the page, as on the task list, and creating a category empties the search, so the new one is in view
+- **Sort the Categories page by name or by how many tasks each has.** A Sort menu beside the search offers Name A-Z, Name Z-A, Most tasks and Fewest tasks.
+  The list starts A-Z, ignoring case and accents, and Fewest tasks brings the categories nothing uses to the top.
+  The order you choose is remembered on this device, as the task list's is
 
 ### Changed
 
 - **Escape in an empty search box on the Logs page now steps out of the box**, as it already did on the task list
+- **The task list's Sort menu is headed "Sort by"**, and a screen reader names its button with the order chosen, such as "Sort: Due soonest"
 
 ### Fixed
 

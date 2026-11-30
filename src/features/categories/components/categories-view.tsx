@@ -4,12 +4,19 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Plus } from "lucide-react";
 
 import { SearchField } from "@/src/shared/components/search-field";
+import { SortMenu } from "@/src/shared/components/sort-menu";
 import { Button } from "@/src/shared/components/ui/button";
 import type { CategoryDTO } from "@/src/shared/lib/dtos/categories";
 import { suggestCategoryColor } from "@/src/shared/lib/palette";
 import { normaliseQuery } from "@/src/shared/lib/text-search";
 
+import { useCategorySort } from "@/src/features/categories/hooks/use-category-sort";
 import { narrowCategories } from "@/src/features/categories/lib/category-search";
+import {
+  CATEGORY_SORTS,
+  sortCategories,
+  type CategorySort,
+} from "@/src/features/categories/lib/category-sort";
 
 import { CategoryEditor } from "./category-editor";
 import { CategoryRow } from "./category-row";
@@ -28,25 +35,32 @@ const categoriesSearchFieldId = "categories-search-field";
  * the data arrives as props.
  *
  * The search is matched here, over the categories the page already holds, so
- * nothing is sent as it is typed and leaving the page forgets it.
+ * nothing is sent as it is typed and leaving the page forgets it. The order is
+ * applied here too, but remembered: it is kept in a cookie, which the route
+ * reads so the server renders the list in that order from the first paint.
  */
 export function CategoriesView({
   categories,
   taskCounts,
+  initialSort,
 }: {
   categories: CategoryDTO[];
   taskCounts: Record<string, number>;
+  /** The order read from the cookie on the server, used until the browser reads its own. */
+  initialSort: CategorySort;
 }) {
   // At most one editor is open at a time: the create form, or a single row.
   const [adding, setAdding] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [query, setQuery] = useState("");
+  const { value: sort, set: setSort } = useCategorySort(initialSort);
 
   const needle = normaliseQuery(query);
   const narrowed = needle !== "";
   // The row being edited stays in the list until its editor closes, so
   // renaming it away from the search never pulls the form out from under you.
-  const shown = narrowCategories(categories, needle, editingId);
+  // Sorting runs after narrowing, so the order applies to whatever is left.
+  const shown = sortCategories(narrowCategories(categories, needle, editingId), sort, taskCounts);
 
   // A deleted row unmounts the Delete button that opened the confirm dialog, so
   // its focus has nowhere to return. Once the refreshed list has rendered, move
@@ -126,6 +140,7 @@ export function CategoriesView({
             onChange={setQuery}
             slashShortcut
           />
+          <SortMenu options={CATEGORY_SORTS} value={sort} onChange={setSort} />
         </div>
       )}
 

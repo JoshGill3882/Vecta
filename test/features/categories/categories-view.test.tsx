@@ -1,8 +1,14 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { act, render, renderHook, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { renderToString } from "react-dom/server";
 
 import type { CategoryDTO } from "@/src/shared/lib/dtos/categories";
+import { useCategorySort } from "@/src/features/categories/hooks/use-category-sort";
+import {
+  CATEGORY_SORT_COOKIE,
+  DEFAULT_CATEGORY_SORT,
+} from "@/src/features/categories/lib/category-sort";
 
 // The editor and the row's delete both ask the router for a fresh read, and
 // there is no Next router in a test.
@@ -45,6 +51,15 @@ beforeEach(() => {
   deleteCategoryAction.mockReset();
 });
 
+// The chosen order is one value for the whole module, kept in memory and in a
+// cookie, so a test that picks one would otherwise hand it to every test after.
+afterEach(() => {
+  const { result, unmount } = renderHook(() => useCategorySort());
+  act(() => result.current.set(DEFAULT_CATEGORY_SORT));
+  unmount();
+  document.cookie = `${CATEGORY_SORT_COOKIE}=; max-age=0; path=/`;
+});
+
 /** Builds a category fixture.
  *
  * @param id Tells two fixtures apart.
@@ -65,10 +80,13 @@ const categories = [
 /** Renders the view with the props the route supplies.
  *
  * @param list The categories to show.
+ * @param taskCounts Each category's task count, by id.
  * @returns Testing Library's render result, for rerendering with a new list.
  */
-function renderView(list: CategoryDTO[] = categories) {
-  return render(<CategoriesView categories={list} taskCounts={{}} />);
+function renderView(list: CategoryDTO[] = categories, taskCounts: Record<string, number> = {}) {
+  return render(
+    <CategoriesView categories={list} taskCounts={taskCounts} initialSort={DEFAULT_CATEGORY_SORT} />
+  );
 }
 
 /** The search box. */
@@ -95,10 +113,10 @@ describe("CategoriesView search", () => {
     renderView();
 
     await user.type(searchBox(), "n");
-    expect(shownNames()).toEqual(["Frontend", "Backend", "Personal", "Infrastructure"]);
+    expect(shownNames()).toEqual(["Backend", "Frontend", "Infrastructure", "Personal"]);
 
     await user.type(searchBox(), "d");
-    expect(shownNames()).toEqual(["Frontend", "Backend"]);
+    expect(shownNames()).toEqual(["Backend", "Frontend"]);
   });
 
   it("ignores case and the spaces at either end", async () => {
@@ -188,7 +206,9 @@ describe("CategoriesView search", () => {
     // A refresh lands while the editor is open, with the category renamed
     // away from the search.
     const renamed = categories.map((item) => (item.id === "c1" ? category("c1", "Website") : item));
-    rerender(<CategoriesView categories={renamed} taskCounts={{}} />);
+    rerender(
+      <CategoriesView categories={renamed} taskCounts={{}} initialSort={DEFAULT_CATEGORY_SORT} />
+    );
     expect(screen.getByRole("button", { name: "Save changes" })).toBeDefined();
     expect(screen.getByRole("status").textContent).toBe("2 of 4 categories");
 
@@ -209,5 +229,145 @@ describe("CategoriesView search", () => {
     expect(createCategoryAction).not.toHaveBeenCalled();
     expect(updateCategoryAction).not.toHaveBeenCalled();
     expect(deleteCategoryAction).not.toHaveBeenCalled();
+  });
+});
+
+/** The Sort menu's button.
+ *
+ * @param name The chosen order's label, as the button's name ends.
+ * @returns The button.
+ */
+function sortButton(name = "Name A-Z") {
+  return screen.getByRole("button", { name: `Sort: ${name}` });
+}
+
+/** Picks an order from the Sort menu.
+ *
+ * @param user The user clicking.
+ * @param label The order to pick.
+ * @param current The order chosen before, as the button's name ends.
+ */
+async function pickSort(
+  user: ReturnType<typeof userEvent.setup>,
+  label: string,
+  current = "Name A-Z"
+) {
+  await user.click(sortButton(current));
+  await user.click(await screen.findByRole("menuitemradio", { name: label }));
+}
+
+/** How many tasks each fixture category has: Backend and Infrastructure tie. */
+const counts = { c1: 5, c2: 2, c4: 2 };
+
+describe("CategoriesView sort", () => {
+  it("has no Sort menu until there is a category to sort", () => {
+    renderView([]);
+
+    expect(screen.queryByRole("button", { name: /^Sort:/ })).toBeNull();
+  });
+
+  it("lists categories by name, A-Z, with nothing chosen", () => {
+    renderView();
+
+    expect(sortButton()).toBeDefined();
+    expect(shownNames()).toEqual(["Backend", "Frontend", "Infrastructure", "Personal"]);
+  });
+
+  it("reorders the list by the order picked, and names it on the button", async () => {
+    const user = userEvent.setup();
+    renderView(categories, counts);
+
+    await pickSort(user, "Most tasks");
+    expect(shownNames()).toEqual(["Frontend", "Backend", "Infrastructure", "Personal"]);
+
+    await pickSort(user, "Fewest tasks", "Most tasks");
+    expect(shownNames()).toEqual(["Personal", "Backend", "Infrastructure", "Frontend"]);
+    expect(sortButton("Fewest tasks")).toBeDefined();
+
+    await pickSort(user, "Name Z-A", "Fewest tasks");
+    expect(shownNames()).toEqual(["Personal", "Infrastructure", "Frontend", "Backend"]);
+  });
+
+  it("remembers the order picked in its cookie", async () => {
+    const user = userEvent.setup();
+    renderView();
+
+    await pickSort(user, "Fewest tasks");
+
+    expect(document.cookie).toContain(
+      `${CATEGORY_SORT_COOKIE}=${encodeURIComponent('"tasks_asc"')}`
+    );
+  });
+
+  it("renders the remembered order on the server, so the first paint is already in it", () => {
+    const html = renderToString(
+      <CategoriesView categories={categories} taskCounts={counts} initialSort="tasks_asc" />
+    );
+    const container = document.createElement("div");
+    container.innerHTML = html;
+
+    const names = [...container.querySelectorAll('button[aria-label^="Edit "]')].map((button) =>
+      button.getAttribute("aria-label")?.replace(/^Edit /, "")
+    );
+    expect(names).toEqual(["Personal", "Backend", "Infrastructure", "Frontend"]);
+    expect(container.querySelector('[aria-label="Sort: Fewest tasks"]')).not.toBeNull();
+  });
+
+  it("orders whatever the search leaves", async () => {
+    const user = userEvent.setup();
+    renderView(categories, counts);
+
+    await pickSort(user, "Most tasks");
+    await user.type(searchBox(), "r");
+
+    expect(shownNames()).toEqual(["Frontend", "Infrastructure", "Personal"]);
+  });
+
+  it("puts a category just created in its place in the order", async () => {
+    const user = userEvent.setup();
+    const { rerender } = renderView();
+
+    await user.click(screen.getByRole("button", { name: "New category" }));
+    await user.type(screen.getByLabelText("Name"), "Ideas");
+    await user.click(screen.getByRole("button", { name: "Create category" }));
+    await waitFor(() =>
+      expect(screen.queryByRole("button", { name: "Create category" })).toBeNull()
+    );
+
+    // The refresh the editor asked for arrives with the new category last.
+    rerender(
+      <CategoriesView
+        categories={[...categories, category("c9", "Ideas")]}
+        taskCounts={{}}
+        initialSort={DEFAULT_CATEGORY_SORT}
+      />
+    );
+
+    expect(shownNames()).toEqual(["Backend", "Frontend", "Ideas", "Infrastructure", "Personal"]);
+  });
+
+  it("moves a renamed category to its new place once its editor closes", async () => {
+    const user = userEvent.setup();
+    updateCategoryAction.mockImplementation(async () => ({
+      ok: true,
+      data: category("c2", "Website"),
+    }));
+    const { rerender } = renderView();
+
+    await user.click(screen.getByRole("button", { name: "Edit Backend" }));
+    await user.clear(screen.getByLabelText("Name"));
+    await user.type(screen.getByLabelText("Name"), "Website");
+    await user.click(screen.getByRole("button", { name: "Save changes" }));
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Save changes" })).toBeNull());
+
+    rerender(
+      <CategoriesView
+        categories={categories.map((item) => (item.id === "c2" ? category("c2", "Website") : item))}
+        taskCounts={{}}
+        initialSort={DEFAULT_CATEGORY_SORT}
+      />
+    );
+
+    expect(shownNames()).toEqual(["Frontend", "Infrastructure", "Personal", "Website"]);
   });
 });
