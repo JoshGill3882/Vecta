@@ -31,6 +31,8 @@ export interface SortOption<T extends string> {
  * Radio rows rather than checkboxes, because exactly one order applies - and
  * choosing one closes the menu, since there is nothing further to pick.
  *
+ * Drawn at the `lg` size, the search box's height, since it sits beside one.
+ *
  * Below 720px, where the other toolbars fold into one square button beside the
  * search box, it shows only its icon and keeps to the search box's row. The
  * chosen order is then in its screen-reader name and the menu's tick alone.
@@ -54,6 +56,7 @@ export function SortMenu<T extends string>({
       <DropdownMenuTrigger asChild>
         <Button
           variant="outline"
+          size="lg"
           aria-label={`Sort: ${active.label}`}
           className="max-[720px]:size-9 max-[720px]:px-0 max-[720px]:pointer-coarse:size-11"
         >
