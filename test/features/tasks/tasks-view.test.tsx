@@ -8,6 +8,7 @@ import type { CategoryDTO } from "@/src/shared/lib/dtos/categories";
 import { SECTION_COLLAPSE_DEFAULTS } from "@/src/features/tasks/lib/section-collapse";
 import { tasksEmptyStateHeadingId } from "@/src/features/tasks/components/tasks-empty-state";
 import { taskSectionHeaderId } from "@/src/features/tasks/components/list/task-section";
+import { expectSearchRowAligned } from "@/test/support/search-row";
 
 // `useServerAction` calls `useRouter().refresh()` after every action, and there
 // is no Next router in a test. Mocking the module is how any component reaching
@@ -103,6 +104,14 @@ describe("TasksView empty state", () => {
 
     expect(screen.queryByRole("heading", { name: "No tasks yet" })).toBeNull();
     expect(screen.getByRole("heading", { name: /^Open/ })).toBeDefined();
+  });
+});
+
+describe("TasksView toolbar", () => {
+  it("draws every button beside the search box at the search box's height", () => {
+    renderView([task()]);
+
+    expectSearchRowAligned(screen.getByRole("searchbox", { name: "Search tasks" }));
   });
 });
 

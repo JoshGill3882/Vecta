@@ -5,6 +5,7 @@ import userEvent from "@testing-library/user-event";
 import type { LogPage } from "@/src/server/services/logs";
 import type { LogFilters } from "@/src/shared/lib/schemas/logs";
 import { LogFilterBar } from "@/src/features/logs/components/log-filter-bar";
+import { expectSearchRowAligned } from "@/test/support/search-row";
 
 // There is no Next router in a test. Each navigation the bar asks for is
 // recorded here, and a test that needs the server's answer re-renders with the
@@ -56,6 +57,12 @@ describe("LogFilterBar buttons", () => {
 
     expect(screen.getByRole("button", { name: "Level, 2 selected" })).toBeDefined();
     expect(screen.getByRole("button", { name: "Source, 1 selected" })).toBeDefined();
+  });
+
+  it("draws every button beside the search box at the search box's height", () => {
+    render(<LogFilterBar page={PAGE} filters={filters({ q: "milk", range: "7d" })} />);
+
+    expectSearchRowAligned(screen.getByRole("searchbox", { name: "Search log entries" }));
   });
 });
 

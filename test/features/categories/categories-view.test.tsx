@@ -9,6 +9,7 @@ import {
   CATEGORY_SORT_COOKIE,
   DEFAULT_CATEGORY_SORT,
 } from "@/src/features/categories/lib/category-sort";
+import { expectSearchRowAligned } from "@/test/support/search-row";
 
 // The editor and the row's delete both ask the router for a fresh read, and
 // there is no Next router in a test.
@@ -264,6 +265,12 @@ describe("CategoriesView sort", () => {
     renderView([]);
 
     expect(screen.queryByRole("button", { name: /^Sort:/ })).toBeNull();
+  });
+
+  it("draws the Sort button at the search box's height", () => {
+    renderView();
+
+    expectSearchRowAligned(searchBox());
   });
 
   it("lists categories by name, A-Z, with nothing chosen", () => {
