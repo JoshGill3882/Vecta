@@ -231,6 +231,8 @@ Several things here are easy to get wrong.
   The page holds what is typed and passes what differs: the label and hint, a `maxLength`, a clear of its own (the Logs page's sends the cleared search at once), and `slashShortcut` for the `/` key.
   Its clear button and Escape both empty the box and leave focus in it, since the clear button disappears once pressed and focus would otherwise fall to `<body>`.
   Escape in an empty box steps out of it instead, and only an Escape that clears is kept from the rest of the page, so once the box is empty the key still closes whatever else it would close.
+  A button in the box's row uses `Button`'s `lg` size, or `icon-lg` for a square, the two drawn at the box's height with a mouse and on a touch screen, so the row reads as one line of controls.
+  `expectSearchRowAligned` in `test/support/search-row.ts` checks each page's row, so a control added at the default size fails a test.
 - **A global key shortcut must not fire mid-typing.**
   `/` focuses the search field on the pages that ask for it, so the handler ignores the key when the event's target is already a field (`input`, `textarea`, `select`, `[contenteditable]`), when a modifier is held, and when `isComposing` is set — an IME composing a character emits keystrokes that are input, not commands.
 - **Every narrowing control answers to one predicate.**

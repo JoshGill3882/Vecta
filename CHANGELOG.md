@@ -27,6 +27,8 @@ Internal refactors that change nothing observable are not listed.
 
 - **Clearing the task list's search with its clear button lost your place**: the button disappeared under the pointer and took focus with it, so a keyboard or screen-reader user was sent back to the top of the page.
   Focus now stays in the box, as on the Logs page, and a long search no longer runs underneath the button
+- **The filter and sort buttons beside the search box sat shorter than it on a desktop**, on the task list (Due, Category and Sort) and the Logs page (Level, Source and the time range).
+  They now stand as tall as the box, so the row lines up; on a touch screen they were already the same height
 
 ## [1.3.0] - 2026-11-25
 
