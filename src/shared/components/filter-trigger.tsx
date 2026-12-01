@@ -12,6 +12,9 @@ import { Button } from "@/src/shared/components/ui/button";
  * from screen readers and spoken as words instead, so the button is announced
  * as "Due, 2 selected" rather than "Due 2".
  *
+ * Drawn at the `lg` size, the search box's height, since every filter sits
+ * beside one.
+ *
  * Every other prop reaches the button, which is what lets a menu trigger wrap
  * it with `asChild` and attach its ref and handlers.
  */
@@ -26,7 +29,7 @@ export function FilterTrigger({
   count: number;
 }) {
   return (
-    <Button variant={count > 0 ? "secondary" : "outline"} {...props}>
+    <Button variant={count > 0 ? "secondary" : "outline"} size="lg" {...props}>
       <Icon />
       {label}
       {count > 0 && (

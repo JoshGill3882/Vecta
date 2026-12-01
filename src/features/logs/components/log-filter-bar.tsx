@@ -148,6 +148,8 @@ function FilterMenu<T extends string>({
  * once one is picked. The button names the range rather than counting it, and
  * a screen reader hears it as "Time range, Last 7 days", since the range alone
  * would not say what the button is for.
+ *
+ * Drawn at the `lg` size, the search box's height, as the filters beside it are.
  */
 function RangeMenu({
   range,
@@ -165,6 +167,7 @@ function RangeMenu({
       <DropdownMenuTrigger asChild>
         <Button
           variant={range === null ? "outline" : "secondary"}
+          size="lg"
           aria-label={`Time range, ${label}`}
         >
           <Clock aria-hidden />
