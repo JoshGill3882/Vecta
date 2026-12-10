@@ -378,3 +378,49 @@ describe("CategoriesView sort", () => {
     expect(shownNames()).toEqual(["Frontend", "Infrastructure", "Personal", "Website"]);
   });
 });
+
+describe("CategoriesView pinned bar", () => {
+  /** The pinned layer holding the page heading.
+   *
+   * @returns The bar.
+   */
+  function bar(): HTMLElement {
+    return screen
+      .getByRole("heading", { level: 1, name: "Categories" })
+      .closest<HTMLElement>("[data-pin-layer]")!;
+  }
+
+  it("holds the heading, New category, the search and Sort as one bar", () => {
+    renderView();
+
+    expect(bar()).not.toBeNull();
+    expect(within(bar()).getByRole("button", { name: "New category" })).toBeDefined();
+    expect(within(bar()).getByRole("searchbox", { name: "Search categories" })).toBeDefined();
+    expect(within(bar()).getByRole("button", { name: /^Sort:/ })).toBeDefined();
+  });
+
+  it("keeps the list out of the bar, so it scrolls beneath", () => {
+    renderView();
+
+    expect(within(bar()).queryByRole("button", { name: "Edit Frontend" })).toBeNull();
+  });
+
+  // A form that tall, pinned, would leave little room for the list.
+  it("keeps the new-category form out of the bar, in the list's flow", async () => {
+    renderView();
+
+    await userEvent.click(screen.getByRole("button", { name: "New category" }));
+
+    const form = screen.getByRole("form", { name: "New category" });
+    expect(form.closest("[data-pin-layer]")).toBeNull();
+  });
+
+  it("keeps a row's edit form out of the bar", async () => {
+    renderView();
+
+    await userEvent.click(screen.getByRole("button", { name: "Edit Frontend" }));
+
+    const form = screen.getByRole("form", { name: "Edit Frontend" });
+    expect(form.closest("[data-pin-layer]")).toBeNull();
+  });
+});
