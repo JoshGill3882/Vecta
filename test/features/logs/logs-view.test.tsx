@@ -1,11 +1,13 @@
 import { afterEach, beforeEach, describe, it, expect, vi } from "vitest";
-import { act, render, screen } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 
 import type { LogPage } from "@/src/server/services/logs";
 import type { RetentionStatusDTO } from "@/src/shared/lib/dtos/settings";
 import type { LogFilters } from "@/src/shared/lib/schemas/logs";
 import { LogsView } from "@/src/features/logs/components/logs-view";
 import { CHECK_INTERVAL } from "@/src/features/logs/components/new-entries-notice";
+import type { LogEntryDTO } from "@/src/shared/lib/dtos/logs";
+import { resize } from "@/test/support/observers";
 
 // The filter bar navigates with the router, and there is no Next router in a
 // test. The bar's own behaviour is covered in log-filter-bar.test.tsx.
@@ -351,5 +353,109 @@ describe("LogsView", () => {
       expect(show.compareDocumentPosition(empty) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
       expect(screen.getByText("10 entries")).toBeDefined();
     });
+  });
+});
+
+/** An info entry from the tasks source, written at a moment.
+ *
+ * @param id The entry's id.
+ * @param at When it was written.
+ * @returns The entry.
+ */
+function entry(id: string, at: string): LogEntryDTO {
+  return {
+    id,
+    createdAt: at,
+    kind: "activity",
+    level: "info",
+    event: "task.created",
+    source: "tasks",
+    message: "Created a task",
+    detail: { taskId: id, title: id },
+  };
+}
+
+describe("LogsView pinned layers", () => {
+  /** A page with entries on two days, so the list has two day headings. */
+  const TWO_DAYS = logPage({
+    entries: [entry("a", "2026-11-17T12:00:00.000Z"), entry("b", "2026-11-16T12:00:00.000Z")],
+    matching: 2,
+    total: 2,
+    oldest: "2026-11-16T12:00:00.000Z",
+  });
+
+  /** The pinned layer holding the page heading.
+   *
+   * @returns The layer.
+   */
+  function headingLayer(): HTMLElement {
+    return screen.getByRole("heading", { level: 1, name: "Logs" }).closest("[data-pin-layer]")!;
+  }
+
+  /** The pinned layer holding the search box.
+   *
+   * @returns The layer.
+   */
+  function filtersLayer(): HTMLElement {
+    return screen
+      .getByRole("searchbox", { name: "Search log entries" })
+      .closest("[data-pin-layer]")!;
+  }
+
+  it("pins the heading with Export and Purge", () => {
+    render(<LogsView retention={RETENTION} filters={NO_FILTERS} page={TWO_DAYS} />);
+
+    expect(within(headingLayer()).getByRole("button", { name: "Export" })).toBeDefined();
+    expect(within(headingLayer()).getByRole("button", { name: "Purge…" })).toBeDefined();
+  });
+
+  it("leaves the Retention card out of every layer, so it scrolls away beneath the heading", () => {
+    render(<LogsView retention={RETENTION} filters={NO_FILTERS} page={TWO_DAYS} />);
+
+    const card = screen.getByRole("region", { name: "Retention" });
+    expect(card.closest("[data-pin-layer]")).toBeNull();
+  });
+
+  it("pins the search and filters, the count they match and the new-entries notice as one layer", () => {
+    render(
+      <LogsView
+        retention={RETENTION}
+        filters={{ ...NO_FILTERS, q: "task" }}
+        page={{ ...TWO_DAYS, matching: 1 }}
+      />
+    );
+
+    const layer = filtersLayer();
+    expect(layer).not.toBe(headingLayer());
+    expect(within(layer).getByText("of 2 entries", { exact: false })).toBeDefined();
+    // The notice is always mounted, as a status, so a screen reader hears it
+    // appear; it is the layer's last part.
+    expect(layer.lastElementChild?.getAttribute("role")).toBe("status");
+  });
+
+  it("pins the search and filters directly below the heading, wherever its height leaves them", () => {
+    render(<LogsView retention={RETENTION} filters={NO_FILTERS} page={TWO_DAYS} />);
+
+    resize(headingLayer(), 90);
+    expect(filtersLayer().style.top).toBe("90px");
+
+    resize(headingLayer(), 130);
+    expect(filtersLayer().style.top).toBe("130px");
+  });
+
+  it("pins each day's heading below the search and filters", () => {
+    render(<LogsView retention={RETENTION} filters={NO_FILTERS} page={TWO_DAYS} />);
+
+    resize(headingLayer(), 90);
+    resize(filtersLayer(), 60);
+
+    const days = screen
+      .getAllByRole("heading", { level: 2 })
+      .filter((h) => h.closest("[data-log-list]"));
+    expect(days).toHaveLength(2);
+    for (const day of days) {
+      expect(day.hasAttribute("data-pin-layer")).toBe(true);
+      expect(day.style.top).toBe(`${90 + 60}px`);
+    }
   });
 });

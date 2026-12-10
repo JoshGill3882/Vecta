@@ -1,7 +1,7 @@
 # UI & frontend
 
 How the frontend is put together:
-the component toolkit, where components live, how to add a page, and how theming works.
+the component toolkit, where components live, how to add a page, how a page's headings and toolbars stay in view, and how theming works.
 Task-oriented — for what is planned next see [`ROADMAP.md`](../../ROADMAP.md).
 
 The interface is built to match a design published as an artifact:
@@ -70,6 +70,43 @@ The Logs button beside Log out lives in the same file and is marked as the curre
    Keep it a Server Component; push only interactive bits into `"use client"` children beside it.
 3. If it needs a nav tab, add an entry to the `TABS` array in `src/shared/components/shell/nav-tabs.tsx`.
 4. Server actions for the feature go in its `actions.tsx` (`src/features/widgets/actions.tsx`) — see the [Server Actions guide](./server-actions.md).
+5. If it shows a list that grows long, pin its heading and toolbar; see [Pinned headings and toolbars](#pinned-headings-and-toolbars).
+
+## Pinned headings and toolbars
+
+The Task list, the Logs page and the Categories page keep their heading, main buttons, search and filters in view while the list scrolls beneath them, and the headings inside the list (the Task list's status sections, the Logs page's days) pin beneath those.
+All of it is built from two components in `src/shared/components/pinned-stack.tsx`, and the bars share their classes from `src/shared/components/pinned-bar.ts`.
+
+- **`PinnedStack` is the page's outer element**, in place of its `<section>`.
+  It measures the top bar, which it finds by `data-app-bar` on `top-bar.tsx`, and collects the heights of the layers inside it.
+- **`PinnedLayer` is each part that pins, given a level.**
+  Level 0 pins directly below the top bar, and each level after that pins beneath the tallest layer of every level above it.
+  The Task list has its bar at 0 and its status headings at 1; the Logs page has its heading at 0, its search, filters and new-entries notice at 1, and its day headings at 2; the Categories page has only its bar.
+  A layer is a `div`, or an `h2` with `as="h2"` for a heading in the list.
+- **Pinning is the browser's own `position: sticky`.**
+  The layer sets its `top` from its level, so scrolling does no work in the app.
+  A layer pins until the end of its parent scrolls past, so a heading placed inside its section's element hands over to the next section's heading by itself.
+  A layer outside its section would stay pinned to the end of the page.
+- **Heights are measured as they change**, with one `ResizeObserver` per layer, so a bar that grows (a row of filter chips appearing, the toolbar wrapping, the new-entries notice showing) moves every layer beneath it, with no gap and nothing covered.
+  The top bar is measured the same way rather than assumed, as it is a row taller on a phone.
+- **A pinned layer carries `data-pinned`**, set by one `IntersectionObserver` per layer that watches a line a pixel below where it pins, so the browser reports only when the layer crosses it.
+  A rule in `app/globals.css` draws the bottom edge from that attribute, and takes it away from any layer with a pinned layer after it or inside a later sibling, so a stack of pinned layers shows a single edge at its foot.
+  Nothing pinned at the top of the page shows an edge.
+- **A page bar takes `PINNED_BAR`** (`pinned-bar.ts`), which stretches it across `<main>`'s side padding and paints it with the page's own background, so the list never shows at its edges.
+  It is kept out of `pinned-stack.tsx` because that is a client module, and a Server Component such as `LogsView` importing a value from one receives a reference it can only render or pass on, not the value itself.
+  A test cannot see that, since Vitest renders every component as a client one, so `pinned-bar.test.ts` checks the module stays a plain one.
+  The negative margins match `<main>`'s padding in `app/(app)/layout.tsx`, and change with it.
+  The level-0 bars also reach 14px up into the page's top padding (`-mt-3.5 pt-3.5`), so a pinned heading has room above it, and take `flow-root`, which keeps their last row's bottom margin inside them so the list cannot show through a gap beneath.
+- **The keyboard never leaves a control behind a layer.**
+  The stack publishes `--pinned-h`, the top bar's height and every level's together, and a rule in `app/globals.css` gives each focusable element outside the layers that much `scroll-margin-top`, so tabbing to it, or focus moved there by the page, scrolls it into view below them.
+  Controls inside a layer are left out, as a pinned layer is always in view.
+- **No ancestor of a layer may hide its overflow.**
+  `overflow: hidden` makes an element a scrolling box of its own, and a sticky element inside it pins to that box, which never scrolls, rather than to the window.
+  To round a card's corners around pinned headings, use `overflow-clip`, as the log list's card does (`log-list.tsx`).
+- **Menus, sheets and dialogs are unaffected.**
+  They open in Radix portals at the end of `<body>`, above every layer, so a menu opened from a pinned bar is positioned and drawn as anywhere else.
+- **A component that renders a `PinnedLayer` must be inside a `PinnedStack`**, and throws otherwise, so a test that renders one on its own wraps it in a stack (`task-section.test.tsx`, `log-list.test.tsx`).
+  jsdom has neither observer and lays nothing out, so `test/support/observers.ts` stands in for both, reporting the heights and positions a test gives an element with `resize` and `place`.
 
 ## Theming
 
@@ -355,7 +392,7 @@ Between the filters and the list, a notice says when entries matching the filter
   The page renders on the server, so a row's time and its Today, Yesterday or date heading use the server's time zone, as the task list's due dates do.
   `LogsView` reads the clock once and hands the same moment to every heading, and Yesterday is the calendar day before rather than 24 hours back, so it holds across a clock change.
 - **A row opens with a native `<details>`** (`log-row.tsx`), so the browser opens it, closes it and announces its state with no client code.
-  The filter bar with its search box and sheet, the Retention card's two controls, the parts of the Export menu's dropdown, Purge and the new-entries notice are the page's only client components.
+  The filter bar with its search box and sheet, the Retention card's two controls, the parts of the Export menu's dropdown, Purge, the new-entries notice, and the pinned stack and its layers are the page's only client components.
 - **The level badges keep AA contrast on an open row as well as a closed one.**
   The tinted badges mix their colour into the card as an opaque ground (`log-meta.ts`), so the row's own background never shows through them.
   The ratios are pinned in `level-badge-contrast.test.ts`.
@@ -427,7 +464,7 @@ How the count is made is in [Logging](./logging.md#entries-written-since-the-pag
   A new `readAt` for any other reason, such as a purge, leaves focus where it is.
 - **It is announced without taking focus.**
   The `role="status"` region is always rendered, empty while there is nothing new, since a live region added at the same moment as its content is often missed.
-- **It scrolls with the page** rather than being pinned below the top bar.
+- **It pins with the search and filters**, in the same layer below the page's heading, so new entries are announced wherever the reader has scrolled to; see [Pinned headings and toolbars](#pinned-headings-and-toolbars).
 - **On a touch screen the button is a 44px target**, as every `Button` above `xs` is, and `pointer-coarse:px-3.5` widens its padding to match.
 
 ### The Retention card

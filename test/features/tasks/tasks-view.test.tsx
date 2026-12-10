@@ -8,6 +8,7 @@ import type { CategoryDTO } from "@/src/shared/lib/dtos/categories";
 import { SECTION_COLLAPSE_DEFAULTS } from "@/src/features/tasks/lib/section-collapse";
 import { tasksEmptyStateHeadingId } from "@/src/features/tasks/components/tasks-empty-state";
 import { taskSectionHeaderId } from "@/src/features/tasks/components/list/task-section";
+import { resize } from "@/test/support/observers";
 import { expectSearchRowAligned } from "@/test/support/search-row";
 
 // `useServerAction` calls `useRouter().refresh()` after every action, and there
@@ -112,6 +113,49 @@ describe("TasksView toolbar", () => {
     renderView([task()]);
 
     expectSearchRowAligned(screen.getByRole("searchbox", { name: "Search tasks" }));
+  });
+});
+
+describe("TasksView pinned bar", () => {
+  /** The pinned layer holding the page heading.
+   *
+   * @returns The bar.
+   */
+  function bar(): HTMLElement {
+    return screen.getByRole("heading", { level: 1 }).closest<HTMLElement>("[data-pin-layer]")!;
+  }
+
+  it("holds the heading, New task, and the search and filters as one bar", () => {
+    renderView([task()]);
+
+    expect(bar()).not.toBeNull();
+    expect(within(bar()).getByRole("button", { name: "New task" })).toBeDefined();
+    expect(within(bar()).getByRole("searchbox", { name: "Search tasks" })).toBeDefined();
+  });
+
+  it("holds the row of filters on, so it stays in view too", async () => {
+    renderView([task()]);
+
+    await userEvent.type(screen.getByRole("searchbox", { name: "Search tasks" }), "login");
+
+    expect(within(bar()).getByText("“login”")).toBeDefined();
+  });
+
+  it("pins each status heading directly below the bar, wherever its height leaves them", () => {
+    renderView([task(), task({ id: "t2", status: "in_progress" })]);
+
+    resize(bar(), 150);
+    const open = screen.getByRole("heading", { name: /^Open/ });
+    expect(open.style.top).toBe("150px");
+
+    resize(bar(), 190);
+    expect(open.style.top).toBe("190px");
+  });
+
+  it("keeps the list out of the bar, so only the headings pin over it", () => {
+    renderView([task()]);
+
+    expect(within(bar()).queryByRole("article")).toBeNull();
   });
 });
 

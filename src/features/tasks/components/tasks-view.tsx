@@ -3,12 +3,15 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ListIcon, Plus, SearchIcon } from "lucide-react";
 
+import { PINNED_BAR } from "@/src/shared/components/pinned-bar";
+import { PinnedLayer, PinnedStack } from "@/src/shared/components/pinned-stack";
 import { Button } from "@/src/shared/components/ui/button";
 import { useServerAction, type FailureHandler } from "@/src/shared/hooks/use-server-action";
 import type { CategoryDTO } from "@/src/shared/lib/dtos/categories";
 import type { TaskDTO, TaskStatus } from "@/src/shared/lib/dtos/tasks";
 import { suggestCategoryColor } from "@/src/shared/lib/palette";
 import { TASK_STATUSES } from "@/src/shared/lib/task-status";
+import { cn } from "@/src/shared/lib/utils";
 
 import { createCategoryAction } from "@/src/features/categories/actions";
 import { createTaskAction, updateTaskAction, deleteTaskAction } from "@/src/features/tasks/actions";
@@ -179,43 +182,51 @@ export function TasksView({
   });
 
   return (
-    <section>
-      {/* Stacks below `sm`. Side by side, the button is bottom-aligned to a
-          subtitle whose line count varies with the data, so it sits at a
-          different height on each page — and a subtitle that wraps squeezes the
-          button as well, since neither this header nor Categories' reserves space
-          for it. Stacking sidesteps both, and matches Categories. */}
-      <header className="mb-[18px] flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between sm:gap-4">
-        <div>
-          <h1 className="text-[23px] font-semibold tracking-[-0.02em]">Your tasks</h1>
-          <p role="status" className="text-text-3 mt-1 text-[13.5px]">
-            {narrowing.narrowed
-              ? `${matchCount} of ${tasks.length} ${tasks.length === 1 ? "task" : "tasks"}`
-              : `${tasks.length} ${tasks.length === 1 ? "task" : "tasks"} across ${categories.length} ${categories.length === 1 ? "category" : "categories"}`}
-          </p>
-        </div>
-        <Button size="lg" onClick={openCreate} className="w-full sm:w-auto">
-          <Plus className="size-4" />
-          New task
-        </Button>
-      </header>
+    <PinnedStack>
+      {/* The heading, New task, the search and filters, and the filters on pin
+          below the top bar as one bar, and each status section's heading pins
+          beneath it. The bar reaches up into the page's top padding, so once
+          pinned its heading has room above it rather than touching the top
+          bar; flow-root keeps the last row's bottom margin inside it, so the
+          list never shows through a gap under the bar. */}
+      <PinnedLayer level={0} className={cn(PINNED_BAR, "-mt-3.5 flow-root pt-3.5")}>
+        {/* Stacks below `sm`. Side by side, the button is bottom-aligned to a
+            subtitle whose line count varies with the data, so it sits at a
+            different height on each page — and a subtitle that wraps squeezes the
+            button as well, since neither this header nor Categories' reserves space
+            for it. Stacking sidesteps both, and matches Categories. */}
+        <header className="mb-[18px] flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between sm:gap-4">
+          <div>
+            <h1 className="text-[23px] font-semibold tracking-[-0.02em]">Your tasks</h1>
+            <p role="status" className="text-text-3 mt-1 text-[13.5px]">
+              {narrowing.narrowed
+                ? `${matchCount} of ${tasks.length} ${tasks.length === 1 ? "task" : "tasks"}`
+                : `${tasks.length} ${tasks.length === 1 ? "task" : "tasks"} across ${categories.length} ${categories.length === 1 ? "category" : "categories"}`}
+            </p>
+          </div>
+          <Button size="lg" onClick={openCreate} className="w-full sm:w-auto">
+            <Plus className="size-4" />
+            New task
+          </Button>
+        </header>
 
-      {tasks.length > 0 && (
-        <>
-          <TasksToolbar
-            query={narrowing.query}
-            onQueryChange={narrowing.setQuery}
-            categories={categories}
-            selectedCategoryIds={narrowing.categoryIds}
-            onSelectedCategoryIdsChange={narrowing.setCategoryIds}
-            selectedDueBuckets={narrowing.dueBuckets}
-            onSelectedDueBucketsChange={narrowing.setDueBuckets}
-            sort={sort}
-            onSortChange={setSort}
-          />
-          <ActiveFilters narrowing={narrowing} categories={categories} />
-        </>
-      )}
+        {tasks.length > 0 && (
+          <>
+            <TasksToolbar
+              query={narrowing.query}
+              onQueryChange={narrowing.setQuery}
+              categories={categories}
+              selectedCategoryIds={narrowing.categoryIds}
+              onSelectedCategoryIdsChange={narrowing.setCategoryIds}
+              selectedDueBuckets={narrowing.dueBuckets}
+              onSelectedDueBucketsChange={narrowing.setDueBuckets}
+              sort={sort}
+              onSortChange={setSort}
+            />
+            <ActiveFilters narrowing={narrowing} categories={categories} />
+          </>
+        )}
+      </PinnedLayer>
 
       {tasks.length === 0 ? (
         <TasksEmptyState icon={ListIcon} heading="No tasks yet">
@@ -261,6 +272,6 @@ export function TasksView({
         onCreateCategory={createCategory}
         onDelete={deleteTask}
       />
-    </section>
+    </PinnedStack>
   );
 }

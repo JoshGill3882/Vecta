@@ -10,10 +10,15 @@ import { AppNav, AppNavMobile, LogsLink } from "./nav-tabs";
  *
  * Rendered as a Server Component — the logout is a plain <form> bound to the
  * logout server action, so it works without client-side JavaScript.
+ *
+ * `data-app-bar` is how a page's pinned layers find it, to pin beneath it.
  */
 export function TopBar() {
   return (
-    <header className="bg-background/80 sticky top-0 z-40 border-b backdrop-blur-md">
+    <header
+      data-app-bar=""
+      className="bg-background/80 sticky top-0 z-40 border-b backdrop-blur-md"
+    >
       <div className="mx-auto flex h-[60px] max-w-[1200px] items-center justify-between gap-3 px-4 sm:px-[22px]">
         <div className="flex min-w-0 items-center gap-3">
           {/* alt="" — the wordmark beside it names the app, so the mark is

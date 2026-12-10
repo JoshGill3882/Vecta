@@ -2,6 +2,8 @@
 
 import { ChevronDown } from "lucide-react";
 
+import { PINNED_BAR } from "@/src/shared/components/pinned-bar";
+import { PinnedLayer } from "@/src/shared/components/pinned-stack";
 import {
   Collapsible,
   CollapsibleContent,
@@ -89,9 +91,9 @@ export function TaskSection({
   now: Date;
 }) {
   // A section with nothing in it has nothing to collapse, so it does not offer the control:
-  // heading only, no chevron and no body. The stored collapsed state is neither read here
-  // nor written, so a section that empties and later refills comes back the way the user
-  // left it
+  // heading only, no chevron and no body, and with nothing to scroll past, no pinning. The
+  // stored collapsed state is neither read here nor written, so a section that empties and
+  // later refills comes back the way the user left it
   if (tasks.length === 0) {
     return (
       <h2 id={taskSectionHeaderId(status)} tabIndex={-1} className={cn(HEADER_ROW, "mb-3.5")}>
@@ -109,11 +111,11 @@ export function TaskSection({
       onOpenChange={(open) => onCollapsedChange(!open)}
       className="mb-3.5"
     >
-      {/* A real <h2> so the list reads h1 (page) -> h2 (status section) -> h3 (card title): the 
+      {/* A real <h2> so the list reads h1 (page) -> h2 (status section) -> h3 (card title): the
           section header carries the visuals, but the heading is what gives screen readers and
-          Lighthouse a proper outline. Preflight leaves headings unstyled, so the wrapper adds no
-          layout of its own. */}
-      <h2>
+          Lighthouse a proper outline. It pins below the page's bar while its section is in view,
+          and the end of the section pushes it out as the next section's heading arrives. */}
+      <PinnedLayer level={1} as="h2" className={PINNED_BAR}>
         <CollapsibleTrigger id={taskSectionHeaderId(status)} className={HEADER_ROW}>
           <ChevronDown
             className={cn(
@@ -123,7 +125,7 @@ export function TaskSection({
           />
           <SectionHeading status={status} label={label} count={tasks.length} />
         </CollapsibleTrigger>
-      </h2>
+      </PinnedLayer>
 
       <CollapsibleContent>
         <div className="mt-2 flex flex-col gap-2.5">

@@ -3,12 +3,15 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Plus } from "lucide-react";
 
+import { PINNED_BAR } from "@/src/shared/components/pinned-bar";
+import { PinnedLayer, PinnedStack } from "@/src/shared/components/pinned-stack";
 import { SearchField } from "@/src/shared/components/search-field";
 import { SortMenu } from "@/src/shared/components/sort-menu";
 import { Button } from "@/src/shared/components/ui/button";
 import type { CategoryDTO } from "@/src/shared/lib/dtos/categories";
 import { suggestCategoryColor } from "@/src/shared/lib/palette";
 import { normaliseQuery } from "@/src/shared/lib/text-search";
+import { cn } from "@/src/shared/lib/utils";
 
 import { useCategorySort } from "@/src/features/categories/hooks/use-category-sort";
 import { narrowCategories } from "@/src/features/categories/lib/category-search";
@@ -97,52 +100,60 @@ export function CategoriesView({
   }
 
   return (
-    <section>
-      {/* Stacks below `sm` — see tasks-view.tsx for why. */}
-      <header className="mb-[18px] flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between sm:gap-4">
-        <div>
-          <h1
-            ref={headingRef}
-            tabIndex={-1}
-            className="text-[23px] font-semibold tracking-[-0.02em] outline-none"
-          >
-            Categories
-          </h1>
-          {/* Always mounted, so a screen reader hears the count change as the search narrows the list. */}
-          <p role="status" className="text-text-3 mt-1 text-[13.5px]">
-            {narrowed
-              ? `${shown.length} of ${categories.length} ${categories.length === 1 ? "category" : "categories"}`
-              : `Flat labels to group your tasks. ${categories.length} total.`}
-          </p>
-        </div>
-        {!adding && (
-          <Button
-            size="lg"
-            onClick={() => {
-              setAdding(true);
-              setEditingId(null);
-            }}
-            className="w-full sm:w-auto"
-          >
-            <Plus className="size-4" />
-            New category
-          </Button>
-        )}
-      </header>
+    <PinnedStack>
+      {/* The heading, New category, the search and Sort pin below the top bar
+          as one bar, as the task list's do; see tasks-view.tsx for how it
+          meets the top bar. The create and edit forms stay in the list's flow
+          beneath it: pinning a form that tall would leave little room for the
+          list, and the stack's scroll margin brings a form's name field into
+          view below the bar when it takes focus. */}
+      <PinnedLayer level={0} className={cn(PINNED_BAR, "-mt-3.5 flow-root pt-3.5")}>
+        {/* Stacks below `sm` — see tasks-view.tsx for why. */}
+        <header className="mb-[18px] flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between sm:gap-4">
+          <div>
+            <h1
+              ref={headingRef}
+              tabIndex={-1}
+              className="text-[23px] font-semibold tracking-[-0.02em] outline-none"
+            >
+              Categories
+            </h1>
+            {/* Always mounted, so a screen reader hears the count change as the search narrows the list. */}
+            <p role="status" className="text-text-3 mt-1 text-[13.5px]">
+              {narrowed
+                ? `${shown.length} of ${categories.length} ${categories.length === 1 ? "category" : "categories"}`
+                : `Flat labels to group your tasks. ${categories.length} total.`}
+            </p>
+          </div>
+          {!adding && (
+            <Button
+              size="lg"
+              onClick={() => {
+                setAdding(true);
+                setEditingId(null);
+              }}
+              className="w-full sm:w-auto"
+            >
+              <Plus className="size-4" />
+              New category
+            </Button>
+          )}
+        </header>
 
-      {categories.length > 0 && (
-        <div className="mb-3.5 flex items-center gap-2">
-          <SearchField
-            id={categoriesSearchFieldId}
-            label="Search categories"
-            placeholder="Search categories..."
-            value={query}
-            onChange={setQuery}
-            slashShortcut
-          />
-          <SortMenu options={CATEGORY_SORTS} value={sort} onChange={setSort} />
-        </div>
-      )}
+        {categories.length > 0 && (
+          <div className="mb-3.5 flex items-center gap-2">
+            <SearchField
+              id={categoriesSearchFieldId}
+              label="Search categories"
+              placeholder="Search categories..."
+              value={query}
+              onChange={setQuery}
+              slashShortcut
+            />
+            <SortMenu options={CATEGORY_SORTS} value={sort} onChange={setSort} />
+          </div>
+        )}
+      </PinnedLayer>
 
       {adding && (
         <CategoryEditor
@@ -197,6 +208,6 @@ export function CategoriesView({
           </div>
         )}
       </div>
-    </section>
+    </PinnedStack>
   );
 }
