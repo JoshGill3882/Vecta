@@ -22,6 +22,8 @@ Internal refactors that change nothing observable are not listed.
   On the Logs page, the heading with **Export** and **Purge** stays put while the Retention card scrolls away, the search, filters and new-entries notice pin beneath it, and so does the heading of the day you are reading.
   On the Categories page, the heading, **New category**, the search and Sort stay pinned.
   Filtering, adding or exporting no longer means scrolling back to the top first, and a control you tab to is scrolled into view below them rather than behind
+- **A Back to top button on every page.** Once you have scrolled more than a screen down, a **Back to top** button appears at the bottom right and takes you back to the top of the page, where the next Tab carries on from.
+  On a phone it is a round button showing only the arrow, and toasts move up above it while it is showing
 
 ### Changed
 

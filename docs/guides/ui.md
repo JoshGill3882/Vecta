@@ -1,7 +1,7 @@
 # UI & frontend
 
 How the frontend is put together:
-the component toolkit, where components live, how to add a page, how a page's headings and toolbars stay in view, and how theming works.
+the component toolkit, where components live, how to add a page, how a page's headings and toolbars stay in view, how a long page gets back to its top, and how theming works.
 Task-oriented — for what is planned next see [`ROADMAP.md`](../../ROADMAP.md).
 
 The interface is built to match a design published as an artifact:
@@ -31,11 +31,11 @@ across routes, a component with exactly one consumer.
 ## The app shell
 
 Authenticated pages render inside the `(app)` [route group](https://nextjs.org/docs/app/api-reference/file-conventions/route-groups) so the shell wraps them but not `/login`.
-The group's layout (`app/(app)/layout.tsx`) renders the top bar, the main content region, and the global toaster:
+The group's layout (`app/(app)/layout.tsx`) renders the top bar, the main content region, the Back to top button and the global toaster:
 
 ```text
 app/(app)/
-  layout.tsx            top bar + <main> + <Toaster/>
+  layout.tsx            top bar + <main> + <BackToTop/> + <Toaster/>
   tasks/page.tsx        Tasks route (/tasks) — thin: requireSession(), fetch, <TasksView/>
   categories/page.tsx   Categories route (/categories)
   logs/page.tsx         Logs route (/logs), which also reads its filters from the URL
@@ -108,6 +108,27 @@ All of it is built from two components in `src/shared/components/pinned-stack.ts
 - **A component that renders a `PinnedLayer` must be inside a `PinnedStack`**, and throws otherwise, so a test that renders one on its own wraps it in a stack (`task-section.test.tsx`, `log-list.test.tsx`).
   jsdom has neither observer and lays nothing out, so `test/support/observers.ts` stands in for both, reporting the heights and positions a test gives an element with `resize` and `place`.
 
+## Back to top
+
+Every signed-in page has a Back to top button at the bottom right, rendered once in `app/(app)/layout.tsx` from `src/shared/components/shell/back-to-top.tsx`, so a new page gets it with no wiring.
+
+- **It shows once the page is scrolled past the larger of 600px and the window's height** (`SHOW_AFTER`), so a short page never shows it and a tall window waits for a whole screen.
+  Whether it shows is read through `useSyncExternalStore` from one passive scroll listener and a resize listener.
+  The window is read on every scroll, but React re-renders only when the answer changes, since the store's value is a boolean.
+  A sentinel element watched by an `IntersectionObserver` would avoid the listener, but placed that far down it would lengthen a page shorter than it.
+- **Hidden, it is `inert`**, which takes it out of the Tab order and the accessibility tree in one attribute, and it fades and slides out rather than disappearing, with no motion when the reader asks for less.
+- **Pressing it scrolls to the top and moves focus to the page's `<h1>`**, so the next Tab carries on from the top rather than from where the reader had reached.
+  The scroll is smooth, or a jump under `prefers-reduced-motion`.
+  The heading gets `tabIndex = -1` if it has no `tabindex` of its own, so a script can focus it without adding it to the Tab order, and is focused with `preventScroll`, which would otherwise cut the smooth scroll short.
+  A rule in `app/globals.css` drops the focus ring from a script-focused `main h1`, since a heading is not a control.
+  A page therefore needs its title in an `<h1>` inside `<main>` for focus to have somewhere to go; without one, focus stays on the button.
+- **Below 720px it is a 44px circle showing only the arrow**, with its label `sr-only`, so a screen reader still names it.
+  It sits 16px from the bottom there and 22px from 720px up, which `<main>`'s `pb-20` already clears, so it never covers the page's last content.
+- **Toasts move above it while it shows.**
+  The `Toaster` takes its bottom offset from `--toast-offset`, falling back to sonner's own 24px and 16px, and a `:root:has([data-back-to-top][data-show])` rule in `app/globals.css` sets that to the button's gap, its tallest height and 12px of room.
+  Sonner passes a string offset straight into its CSS, so the two need no JavaScript between them.
+- **It is `z-45`**: above the pinned layers (up to 30) and the top bar (40), and below Radix's menus, sheets and dialogs (50).
+
 ## Theming
 
 The app is **dark-only**.
@@ -138,7 +159,7 @@ A narrow desktop window still has a mouse and a keyboard; a laptop with a touch 
 
 ## Toasts
 
-`<Toaster/>` is mounted once in the `(app)` layout.
+`<Toaster/>` is mounted once in the `(app)` layout, with a bottom offset that rises above the Back to top button while it shows; see [Back to top](#back-to-top).
 Fire a toast from any client component:
 
 ```tsx
