@@ -224,6 +224,36 @@ html body[data-scroll-locked] {
 }
 
 /*
+ * Back to top (back-to-top.tsx) sits this far from the bottom of the window:
+ * 16px on a narrow screen, 22px on a wide one. While it shows, toasts sit
+ * above it rather than on top of it: their offset (set on the Toaster in
+ * app/(app)/layout.tsx) becomes the button's gap, its tallest height (44px on
+ * a touch screen or a narrow one) and 12px of room.
+ */
+:root {
+  --back-to-top-bottom: 16px;
+}
+
+@media (width >= 720px) {
+  :root {
+    --back-to-top-bottom: 22px;
+  }
+}
+
+:root:has([data-back-to-top][data-show]) {
+  --toast-offset: calc(var(--back-to-top-bottom) + 44px + 12px);
+}
+
+/*
+ * A page heading focused by a script, such as Back to top moving focus to
+ * the top, takes no focus ring: it is not a control, and the ring would
+ * suggest it can be pressed.
+ */
+main h1[tabindex="-1"] {
+  outline: none;
+}
+
+/*
  * A control the keyboard moves to scrolls into view below every pinned layer
  * rather than behind them, with a little room to spare. Controls inside a
  * layer are left out: a pinned layer is always in view, and asking the
