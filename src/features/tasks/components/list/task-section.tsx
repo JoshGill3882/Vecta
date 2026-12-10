@@ -2,7 +2,8 @@
 
 import { ChevronDown } from "lucide-react";
 
-import { PINNED_BAR, PinnedLayer } from "@/src/shared/components/pinned-stack";
+import { PINNED_BAR } from "@/src/shared/components/pinned-bar";
+import { PinnedLayer } from "@/src/shared/components/pinned-stack";
 import {
   Collapsible,
   CollapsibleContent,

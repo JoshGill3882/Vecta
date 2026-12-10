@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Plus } from "lucide-react";
 
-import { PINNED_BAR, PinnedLayer, PinnedStack } from "@/src/shared/components/pinned-stack";
+import { PINNED_BAR } from "@/src/shared/components/pinned-bar";
+import { PinnedLayer, PinnedStack } from "@/src/shared/components/pinned-stack";
 import { SearchField } from "@/src/shared/components/search-field";
 import { SortMenu } from "@/src/shared/components/sort-menu";
 import { Button } from "@/src/shared/components/ui/button";

@@ -3,7 +3,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ListIcon, Plus, SearchIcon } from "lucide-react";
 
-import { PINNED_BAR, PinnedLayer, PinnedStack } from "@/src/shared/components/pinned-stack";
+import { PINNED_BAR } from "@/src/shared/components/pinned-bar";
+import { PinnedLayer, PinnedStack } from "@/src/shared/components/pinned-stack";
 import { Button } from "@/src/shared/components/ui/button";
 import { useServerAction, type FailureHandler } from "@/src/shared/hooks/use-server-action";
 import type { CategoryDTO } from "@/src/shared/lib/dtos/categories";

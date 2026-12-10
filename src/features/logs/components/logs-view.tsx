@@ -2,7 +2,8 @@ import { ScrollText, Search } from "lucide-react";
 
 import type { LogPage } from "@/src/server/services/logs";
 import { EmptyState } from "@/src/shared/components/empty-state";
-import { PINNED_BAR, PinnedLayer, PinnedStack } from "@/src/shared/components/pinned-stack";
+import { PINNED_BAR } from "@/src/shared/components/pinned-bar";
+import { PinnedLayer, PinnedStack } from "@/src/shared/components/pinned-stack";
 import type { RetentionStatusDTO } from "@/src/shared/lib/dtos/settings";
 import type { LogFilters } from "@/src/shared/lib/schemas/logs";
 import { normaliseQuery } from "@/src/shared/lib/text-search";

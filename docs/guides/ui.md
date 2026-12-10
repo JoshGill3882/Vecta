@@ -75,7 +75,7 @@ The Logs button beside Log out lives in the same file and is marked as the curre
 ## Pinned headings and toolbars
 
 The Task list, the Logs page and the Categories page keep their heading, main buttons, search and filters in view while the list scrolls beneath them, and the headings inside the list (the Task list's status sections, the Logs page's days) pin beneath those.
-All of it is built from two components in `src/shared/components/pinned-stack.tsx`.
+All of it is built from two components in `src/shared/components/pinned-stack.tsx`, and the bars share their classes from `src/shared/components/pinned-bar.ts`.
 
 - **`PinnedStack` is the page's outer element**, in place of its `<section>`.
   It measures the top bar, which it finds by `data-app-bar` on `top-bar.tsx`, and collects the heights of the layers inside it.
@@ -92,7 +92,9 @@ All of it is built from two components in `src/shared/components/pinned-stack.ts
 - **A pinned layer carries `data-pinned`**, set by one `IntersectionObserver` per layer that watches a line a pixel below where it pins, so the browser reports only when the layer crosses it.
   A rule in `app/globals.css` draws the bottom edge from that attribute, and takes it away from any layer with a pinned layer after it or inside a later sibling, so a stack of pinned layers shows a single edge at its foot.
   Nothing pinned at the top of the page shows an edge.
-- **A page bar takes `PINNED_BAR`**, which stretches it across `<main>`'s side padding and paints it with the page's own background, so the list never shows at its edges.
+- **A page bar takes `PINNED_BAR`** (`pinned-bar.ts`), which stretches it across `<main>`'s side padding and paints it with the page's own background, so the list never shows at its edges.
+  It is kept out of `pinned-stack.tsx` because that is a client module, and a Server Component such as `LogsView` importing a value from one receives a reference it can only render or pass on, not the value itself.
+  A test cannot see that, since Vitest renders every component as a client one, so `pinned-bar.test.ts` checks the module stays a plain one.
   The negative margins match `<main>`'s padding in `app/(app)/layout.tsx`, and change with it.
   The level-0 bars also reach 14px up into the page's top padding (`-mt-3.5 pt-3.5`), so a pinned heading has room above it, and take `flow-root`, which keeps their last row's bottom margin inside them so the list cannot show through a gap beneath.
 - **The keyboard never leaves a control behind a layer.**
