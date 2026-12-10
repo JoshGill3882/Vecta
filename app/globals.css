@@ -208,6 +208,33 @@ html body[data-scroll-locked] {
 }
 
 /*
+ * A pinned layer (see pinned-stack.tsx) draws its bottom edge while it is
+ * pinned, unless another pinned layer sits beneath it, so a stack of pinned
+ * layers reads as one surface with a single edge at its foot. A layer
+ * beneath is either a later sibling or inside one, such as a section's
+ * heading below the page's bar.
+ */
+[data-pinned] {
+  box-shadow:
+    0 1px 0 var(--border),
+    0 14px 20px -18px rgb(0 0 0 / 0.55);
+}
+[data-pinned]:has(~ [data-pinned], ~ * [data-pinned]) {
+  box-shadow: none;
+}
+
+/*
+ * A control the keyboard moves to scrolls into view below every pinned layer
+ * rather than behind them, with a little room to spare. Controls inside a
+ * layer are left out: a pinned layer is always in view, and asking the
+ * browser to scroll to one would move the page for nothing.
+ */
+[data-pinned-stack]
+  :is(a, button, input, select, textarea, summary, [tabindex]):not([data-pin-layer] *) {
+  scroll-margin-top: calc(var(--pinned-h) + 12px);
+}
+
+/*
  * Rendered Markdown for task descriptions (see task-description.tsx). Kept
  * UNLAYERED on purpose. Tailwind's Preflight resets heading sizes, list markers
  * and link colours inside the `base` cascade layer; outranking it from a
