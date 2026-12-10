@@ -1,6 +1,8 @@
 import { afterEach } from "vitest";
 import { cleanup } from "@testing-library/react";
 
+import { installObservers } from "@/test/support/observers";
+
 // Testing Library only auto-cleans when Vitest runs with globals enabled, and
 // this suite imports its helpers explicitly instead. Without this, each render
 // stays in the document and the next `getBy*` query finds two of everything.
@@ -21,3 +23,8 @@ window.matchMedia = (query: string) =>
     removeListener: () => {},
     dispatchEvent: () => false,
   }) satisfies MediaQueryList;
+
+// jsdom has no ResizeObserver or IntersectionObserver either, and lays nothing
+// out for them to report. These stand-ins report what a test says about an
+// element's height and position instead: see test/support/observers.ts.
+installObservers();
