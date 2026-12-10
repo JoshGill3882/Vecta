@@ -9,7 +9,7 @@ This guide covers the project-specific patterns — which mostly come down to mo
 - `test/` — mirrors the source tree (`test/shared`, `test/features`, `test/server`, `test/scripts`)
 - `test/support/` — helpers shared between specs, such as `activityEntries()` for reading the log back
 - `test/integration/` — real-database integration project (`setup.ts` + `*.int.test.ts`)
-- `test/component/setup.ts` — Testing Library cleanup between component specs, and a default `matchMedia`
+- `test/component/setup.ts` — Testing Library cleanup between component specs, a default `matchMedia`, and stand-in observers
 - `test/stubs/empty.js` — no-op stand-in for `server-only`
 
 Run with:
@@ -127,6 +127,9 @@ It covers what the other two cannot: whether the right branch renders, what a co
 - **`matchMedia` answers "no match".** jsdom has no `matchMedia`, which every real browser does, so a component that asks about the pointer or the screen would throw.
   The setup file supplies one that matches nothing — a mouse on a wide screen — so components render their default version.
   A spec about another answer stubs its own with `vi.stubGlobal("matchMedia", …)` and calls `vi.unstubAllGlobals()` after each test, which puts the default back; `test/features/tasks/due-date-field.test.tsx` does this for touch.
+- **`ResizeObserver` and `IntersectionObserver` report what the spec says.** jsdom has neither, and lays nothing out for them to measure, so the setup file installs stand-ins from `test/support/observers.ts`.
+  A spec gives an element a height with `resize(element, height)` and puts its top edge in the window with `place(element, top)`, and every observer watching it is told, as the browser would tell it when the page grew or scrolled.
+  The pinned headings and toolbars are tested this way (`test/shared/components/pinned-stack.test.tsx`); see [Pinned headings and toolbars](./ui.md#pinned-headings-and-toolbars).
 
 ### Mocking `next/navigation`
 

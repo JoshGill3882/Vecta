@@ -17,6 +17,11 @@ Internal refactors that change nothing observable are not listed.
 - **Sort the Categories page by name or by how many tasks each has.** A Sort menu beside the search offers Name A-Z, Name Z-A, Most tasks and Fewest tasks.
   The list starts A-Z, ignoring case and accents, and Fewest tasks brings the categories nothing uses to the top.
   The order you choose is remembered on this device, as the task list's is
+- **Headings and toolbars stay in view while a long list scrolls.**
+  On the task list, the heading, **New task**, the search and filters and the row of filters on stay pinned below the top bar, and the heading of the status you are reading (Open, In Progress or Closed) pins beneath them until the next one takes its place.
+  On the Logs page, the heading with **Export** and **Purge** stays put while the Retention card scrolls away, the search, filters and new-entries notice pin beneath it, and so does the heading of the day you are reading.
+  On the Categories page, the heading, **New category**, the search and Sort stay pinned.
+  Filtering, adding or exporting no longer means scrolling back to the top first, and a control you tab to is scrolled into view below them rather than behind
 
 ### Changed
 
