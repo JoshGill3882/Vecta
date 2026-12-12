@@ -146,6 +146,33 @@ describe("TasksView pinned bar", () => {
     expect(within(bar()).getByRole("searchbox", { name: "Search tasks" })).toBeDefined();
   });
 
+  // jsdom applies no media queries, so these check the classes that lay out
+  // the narrow header, and what the icon-only button keeps: a name for a screen
+  // reader and a tooltip for a pointer, with the label hidden visually rather
+  // than removed.
+  it("keeps the heading and New task on one row at every width", () => {
+    renderView([task()]);
+
+    const header = screen.getByRole("heading", { level: 1 }).closest("header")!;
+    expect(header.className).not.toContain("flex-col");
+    // Level with the heading when narrow, so a subtitle that wraps cannot move it.
+    expect(header.className).toContain("max-[520px]:items-start");
+    expect(screen.getByRole("button", { name: "New task" }).className).not.toContain("w-full");
+  });
+
+  it("keeps New task's name on a narrow screen, where only its icon shows", () => {
+    renderView([task()]);
+
+    const button = screen.getByRole("button", { name: "New task" });
+    expect(button.getAttribute("title")).toBe("New task");
+    expect(button.className).toContain("max-[520px]:size-11");
+    const label = Array.from(button.querySelectorAll("span")).find(
+      (s) => s.textContent === "New task"
+    );
+    expect(label?.className).toContain("max-[520px]:sr-only");
+    expect(label?.className).not.toContain("hidden");
+  });
+
   it("holds the row of filters on, so it stays in view too", async () => {
     renderView([task()]);
 
