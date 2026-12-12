@@ -4,11 +4,6 @@ How the frontend is put together:
 the component toolkit, where components live, how to add a page, how a page's headings and toolbars stay in view, how a long page gets back to its top, and how theming works.
 Task-oriented — for what is planned next see [`ROADMAP.md`](../../ROADMAP.md).
 
-The interface is built to match a design published as an artifact:
-<https://claude.ai/artifact/AHgAaTj88FQ7JagDMm29CG>.
-It covers the login screen, the app shell, the task list with its toolbar, filters and cards, the create and edit modal, the categories view, and the Logs page.
-Build new UI to match it, and change the design first where the built UI needs to diverge from it.
-
 ## Toolkit
 
 - **[shadcn/ui](https://ui.shadcn.com/)** (radix base, `radix-nova` style) — we own the component source;
@@ -332,6 +327,39 @@ Several things here are easy to get wrong.
 
 Do **not** debounce the input.
 Filtering an array already in memory is sub-millisecond; a debounce would only add latency the user can feel.
+
+## The Closed section's Show more
+
+The task list's Closed section draws its cards 20 at a time (`CLOSED_PAGE_SIZE` in `src/features/tasks/lib/show-more.ts`), with a count line and a Show more button below them.
+It holds every task ever finished, so once opened it would otherwise be the longest list in the app, beneath the ones being worked from.
+Open and In Progress always draw every card: `TaskSection` pages only when it is given a `pageSize`, and `tasks-view.tsx` gives one to Closed alone.
+
+- **Only drawing is limited, never fetching or matching.**
+  The page still receives every task, and narrowing runs over all of them as described in [Narrowing the task list](#narrowing-the-task-list), so a search finds a closed task that is not drawn yet.
+  The paging then applies to the matches, and the section heading's count stays the total.
+- **What to draw is worked out by `showMoreState`**, a pure function in the same module, so its edge cases are tested by calling it.
+  A list of one set or fewer is drawn whole, with no line or button.
+  A longer one draws what the reader has asked for, but never more than it holds, since narrowing can shrink the list below a count asked for earlier.
+- **The count goes back to one set whenever narrowing starts or ends**, and is held only in memory, so a reload starts from one set too.
+  `PagedTaskCards` (`list/paged-task-cards.tsx`) resets it during render by comparing the narrowing state it last saw, as the transient collapse does, so the cards never draw once with the old count.
+- **The count line, such as "Showing 40 of 85", is a `role="status"` region**, rendered for as long as the section is paged and changing only its text, so a screen reader hears each new set however it was added.
+  It stays once every card is drawn, reading "Showing 85 of 85", so the end of the list says why the button has gone.
+- **The button names what a press adds**, "Show 20 more" or the exact number for the last set, and is removed rather than disabled once nothing is left, since a disabled button would still be announced with nothing to do.
+  It is an outline `Button` at the `lg` size, centred at its own width.
+- **A press moves focus to the first card it revealed.**
+  The new cards appear above the button, so a keyboard user left on it would have to tab back up to reach them.
+  The press records that card's task in a ref, and an effect focuses its title button by `taskCardTitleId` (`task-card.tsx`) once it has rendered.
+- **Scrolling on at the end of the page adds the next set by itself**, leaving focus where it is.
+  `useScrollPastEnd` (`src/features/tasks/hooks/use-scroll-past-end.ts`) counts a wheel scroll down or a swipe up started while the page is already at its end with the button wholly on screen.
+  Reaching the end therefore shows the count line and the button, and only a further scroll adds the set.
+  Loading as the button came into view instead would push both away the moment they appeared, so neither would be seen until the last set.
+- **Momentum from the scroll that reached the end does not count.**
+  A trackpad flick goes on sending wheel input after the page stops, so wheel input counts only after a pause of `WHEEL_PAUSE_MS` (300ms), and a swipe only if it began at the end and travels `SWIPE_DISTANCE_PX` (10px) up the screen, adding one set however far it goes.
+- **Keyboard scrolling never loads more, Tab included.**
+  Only wheel and touch input count, so a keyboard user presses the button.
+  Tabbing through the last cards scrolls the button into view while focus is still on a card, so anything that loaded on the button coming into view would load on Tab too, putting the new cards above the reader without warning.
+- **The listeners are passive and on the window**, attached only while the button is on the page, and each event is one check of the time or the scroll position.
+  They stay attached across sets, so the pause is measured across a load too: the hook reads the latest count through `useEffectEvent` rather than re-subscribing when it changes.
 
 ## Searching and sorting the Categories page
 

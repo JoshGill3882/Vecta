@@ -24,6 +24,9 @@ Internal refactors that change nothing observable are not listed.
   Filtering, adding or exporting no longer means scrolling back to the top first, and a control you tab to is scrolled into view below them rather than behind
 - **A Back to top button on every page.** Once you have scrolled more than a screen down, a **Back to top** button appears at the bottom right and takes you back to the top of the page, where the next Tab carries on from.
   On a phone it is a round button showing only the arrow, and toasts move up above it while it is showing
+- **The Closed section shows 20 tasks at a time.** Once opened, it shows the first 20 in the order you have chosen, with a line such as "Showing 20 of 85" and a **Show 20 more** button below them; the last press names exactly how many are left, such as **Show 5 more**.
+  Once you reach the bottom, scrolling on with the mouse wheel or trackpad, or swiping up on a phone, shows the next set by itself.
+  A search or filter still looks through every closed task, and the section's count is still the total
 
 ### Changed
 

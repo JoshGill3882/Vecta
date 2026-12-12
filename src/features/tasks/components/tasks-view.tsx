@@ -39,6 +39,7 @@ import { narrowTasks } from "@/src/features/tasks/lib/task-search";
 import { useTaskSort } from "@/src/features/tasks/hooks/use-task-sort";
 import { sortTasks, TaskSort } from "@/src/features/tasks/lib/task-sort";
 import { CollapsedMap } from "@/src/features/tasks/lib/section-collapse";
+import { CLOSED_PAGE_SIZE } from "@/src/features/tasks/lib/show-more";
 
 /** Tasks view — the content of the `/` route.
  *
@@ -258,6 +259,9 @@ export function TasksView({
               onDelete={deleteTask}
               needle={narrowing.narrowing.needle}
               now={now}
+              // Closed holds every task ever finished, so it alone is drawn a set at a time
+              pageSize={status.id === "closed" ? CLOSED_PAGE_SIZE : undefined}
+              narrowed={narrowing.narrowed}
             />
           );
         })

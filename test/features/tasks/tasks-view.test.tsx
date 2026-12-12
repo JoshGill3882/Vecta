@@ -1,11 +1,24 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import {
+  act,
+  fireEvent,
+  render,
+  renderHook,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { toast } from "sonner";
 
 import type { TaskDTO } from "@/src/shared/lib/dtos/tasks";
 import type { CategoryDTO } from "@/src/shared/lib/dtos/categories";
-import { SECTION_COLLAPSE_DEFAULTS } from "@/src/features/tasks/lib/section-collapse";
+import { useCollapsedSections } from "@/src/features/tasks/hooks/use-collapsed-sections";
+import { SWIPE_DISTANCE_PX } from "@/src/features/tasks/hooks/use-scroll-past-end";
+import {
+  SECTION_COLLAPSE_COOKIE,
+  SECTION_COLLAPSE_DEFAULTS,
+} from "@/src/features/tasks/lib/section-collapse";
 import { tasksEmptyStateHeadingId } from "@/src/features/tasks/components/tasks-empty-state";
 import { taskSectionHeaderId } from "@/src/features/tasks/components/list/task-section";
 import { resize } from "@/test/support/observers";
@@ -541,5 +554,357 @@ describe("TasksView saving from one dialog", () => {
 
     expect(updateTaskAction).toHaveBeenCalledTimes(2);
     expect(createTaskAction).not.toHaveBeenCalled();
+  });
+});
+
+describe("TasksView Closed section paging", () => {
+  /** Stores whether Closed is collapsed, through the hook that owns the cookie and its cache.
+   *
+   * @param collapsed Whether Closed starts collapsed.
+   */
+  function storeClosedCollapsed(collapsed: boolean) {
+    const { result, unmount } = renderHook(() => useCollapsedSections());
+    act(() => result.current.setCollapsed("closed", collapsed));
+    unmount();
+  }
+
+  // Closed starts folded away, so every test here opens it first and puts the
+  // default back after, leaving the other tests the preference they expect.
+  beforeEach(() => storeClosedCollapsed(false));
+  afterEach(() => {
+    storeClosedCollapsed(SECTION_COLLAPSE_DEFAULTS.closed);
+    document.cookie = `${SECTION_COLLAPSE_COOKIE}=; max-age=0; path=/`;
+  });
+
+  /** Builds closed tasks numbered from 1, the highest number updated most recently.
+   *
+   * @param count How many to build.
+   * @param status The status to give them.
+   * @returns The tasks, every third titled without "backup" so a search can match the rest.
+   */
+  function many(count: number, status: TaskDTO["status"] = "closed"): TaskDTO[] {
+    return Array.from({ length: count }, (_, i) => {
+      const n = i + 1;
+      return task({
+        id: `${status}-${n}`,
+        title: n % 3 === 0 ? `${status} task ${n}` : `${status} backup task ${n}`,
+        status,
+        updatedAt: new Date(Date.UTC(2026, 0, 1, 0, n)).toISOString(),
+      });
+    });
+  }
+
+  /** Renders the view with every section open, Closed included.
+   *
+   * @param tasks The list to show.
+   */
+  function renderOpen(tasks: TaskDTO[]) {
+    render(
+      <TasksView
+        tasks={tasks}
+        categories={categories}
+        initialSort="updated_desc"
+        initialCollapsed={{ ...SECTION_COLLAPSE_DEFAULTS, closed: false }}
+      />
+    );
+  }
+
+  /** The section under a status heading, its heading included.
+   *
+   * @param name The start of the heading's name.
+   * @returns The section.
+   */
+  function section(name: RegExp): HTMLElement {
+    return screen.getByRole("heading", { name }).parentElement!;
+  }
+
+  /** The titles of the cards drawn in the Closed section, in order.
+   *
+   * @returns One title per card.
+   */
+  function closedTitles(): string[] {
+    return within(section(/^Closed/))
+      .getAllByRole("article")
+      .map((card) => within(card).getByRole("heading", { level: 3 }).textContent ?? "");
+  }
+
+  /** The Closed section's count line, if it shows.
+   *
+   * @returns Its text, or null.
+   */
+  function countLine(): string | null {
+    return within(section(/^Closed/)).queryByText(/^Showing/)?.textContent ?? null;
+  }
+
+  it("draws the first 20 closed tasks in the chosen order, with a count line and a button", () => {
+    renderOpen(many(45));
+
+    expect(closedTitles()).toHaveLength(20);
+    expect(closedTitles()[0]).toBe("closed task 45");
+    expect(countLine()).toBe("Showing 20 of 45");
+    expect(screen.getByRole("button", { name: "Show 20 more" })).toBeDefined();
+  });
+
+  it("makes the count line a status, so a screen reader hears it change", () => {
+    renderOpen(many(45));
+
+    expect(within(section(/^Closed/)).getByRole("status").textContent).toBe("Showing 20 of 45");
+  });
+
+  it("keeps the total in the section's heading, not the number drawn", () => {
+    renderOpen(many(45));
+
+    expect(screen.getByRole("heading", { name: /^Closed/ }).textContent).toContain("45");
+  });
+
+  it("draws 20 or fewer whole, with neither line nor button", () => {
+    renderOpen(many(20));
+
+    expect(closedTitles()).toHaveLength(20);
+    expect(countLine()).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Show \d+ more$/ })).toBeNull();
+  });
+
+  it("shows the next set on a press and moves focus to the first card it revealed", async () => {
+    const user = userEvent.setup();
+    renderOpen(many(45));
+
+    await user.click(screen.getByRole("button", { name: "Show 20 more" }));
+
+    expect(closedTitles()).toHaveLength(40);
+    expect(countLine()).toBe("Showing 40 of 45");
+    expect(document.activeElement).toBe(
+      screen.getByRole("button", { name: "closed backup task 25" })
+    );
+  });
+
+  it("names the last set's exact size, then removes the button and keeps the line", async () => {
+    const user = userEvent.setup();
+    renderOpen(many(45));
+
+    await user.click(screen.getByRole("button", { name: "Show 20 more" }));
+    await user.click(screen.getByRole("button", { name: "Show 5 more" }));
+
+    expect(closedTitles()).toHaveLength(45);
+    expect(countLine()).toBe("Showing 45 of 45");
+    expect(screen.queryByRole("button", { name: /^Show \d+ more$/ })).toBeNull();
+    expect(document.activeElement).toBe(
+      screen.getByRole("button", { name: "closed backup task 5" })
+    );
+  });
+
+  it("draws every Open and In Progress task, however many there are", () => {
+    renderOpen([...many(45, "open"), ...many(45, "in_progress")]);
+
+    expect(within(section(/^Open/)).getAllByRole("article")).toHaveLength(45);
+    expect(within(section(/^In Progress/)).getAllByRole("article")).toHaveLength(45);
+    expect(screen.queryByRole("button", { name: /^Show \d+ more$/ })).toBeNull();
+  });
+
+  it("pages the matches while narrowing, counting matches rather than closed tasks", async () => {
+    const user = userEvent.setup();
+    renderOpen(many(45));
+
+    await user.type(screen.getByRole("searchbox", { name: "Search tasks" }), "backup");
+
+    expect(closedTitles()).toHaveLength(20);
+    expect(countLine()).toBe("Showing 20 of 30");
+    expect(screen.getByRole("button", { name: "Show 10 more" })).toBeDefined();
+  });
+
+  it("matches a search against closed tasks not yet drawn", async () => {
+    const user = userEvent.setup();
+    renderOpen(many(45));
+
+    await user.type(screen.getByRole("searchbox", { name: "Search tasks" }), "task 1");
+
+    // Tasks 1 and 10 to 19 match; most sit beyond the first 20 drawn.
+    expect(closedTitles()).toHaveLength(11);
+    expect(countLine()).toBeNull();
+  });
+
+  it("goes back to 20 when narrowing starts and again when it ends", async () => {
+    const user = userEvent.setup();
+    renderOpen(many(45));
+    const search = screen.getByRole("searchbox", { name: "Search tasks" });
+
+    await user.click(screen.getByRole("button", { name: "Show 20 more" }));
+    await user.type(search, "backup");
+    expect(countLine()).toBe("Showing 20 of 30");
+
+    await user.click(screen.getByRole("button", { name: "Show 10 more" }));
+    await user.clear(search);
+    expect(countLine()).toBe("Showing 20 of 45");
+  });
+
+  describe("scrolling on at the end of the page", () => {
+    /** Scrolls the mouse wheel.
+     *
+     * @param deltaY How far, down when positive.
+     */
+    function wheel(deltaY = 100) {
+      fireEvent.wheel(window, { deltaY });
+    }
+
+    /** Drags one finger up or down the screen.
+     *
+     * @param fromY Where the touch starts, from the top of the window.
+     * @param toY Where it moves to.
+     */
+    function swipe(fromY: number, toY: number) {
+      fireEvent.touchStart(window, { touches: [{ clientY: fromY }] });
+      fireEvent.touchMove(window, { touches: [{ clientY: toY }] });
+    }
+
+    /** Makes the page taller than the window, so it is not scrolled to its end.
+     *
+     * jsdom lays nothing out, so the page otherwise has no height and always is.
+     */
+    function scrollAwayFromEnd() {
+      Object.defineProperty(document.documentElement, "scrollHeight", {
+        configurable: true,
+        value: 5000,
+      });
+    }
+
+    afterEach(() => {
+      Reflect.deleteProperty(document.documentElement, "scrollHeight");
+      vi.useRealTimers();
+    });
+
+    it("shows the next set on a wheel scroll down, leaving focus where it was", () => {
+      renderOpen(many(45));
+      const search = screen.getByRole("searchbox", { name: "Search tasks" });
+      search.focus();
+
+      wheel();
+
+      expect(countLine()).toBe("Showing 40 of 45");
+      expect(document.activeElement).toBe(search);
+    });
+
+    it("shows the next set on a swipe up of at least the swipe distance", () => {
+      renderOpen(many(45));
+
+      swipe(500, 500 - SWIPE_DISTANCE_PX + 1);
+      expect(countLine()).toBe("Showing 20 of 45");
+
+      swipe(500, 500 - SWIPE_DISTANCE_PX);
+      expect(countLine()).toBe("Showing 40 of 45");
+    });
+
+    it("shows one set per swipe, however far it goes", () => {
+      renderOpen(many(45));
+
+      fireEvent.touchStart(window, { touches: [{ clientY: 600 }] });
+      fireEvent.touchMove(window, { touches: [{ clientY: 550 }] });
+      fireEvent.touchMove(window, { touches: [{ clientY: 400 }] });
+
+      expect(countLine()).toBe("Showing 40 of 45");
+    });
+
+    it("ignores a wheel scroll up and a swipe down", () => {
+      renderOpen(many(45));
+
+      wheel(-100);
+      swipe(400, 500);
+
+      expect(countLine()).toBe("Showing 20 of 45");
+    });
+
+    it("ignores scrolling while the page is short of its end", () => {
+      renderOpen(many(45));
+      scrollAwayFromEnd();
+
+      wheel();
+      swipe(500, 400);
+
+      expect(countLine()).toBe("Showing 20 of 45");
+    });
+
+    it("ignores scrolling while the button is off screen", () => {
+      renderOpen(many(45));
+      const button = screen.getByRole("button", { name: "Show 20 more" });
+      vi.spyOn(button, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 2000, 120, 40));
+
+      wheel();
+      swipe(500, 400);
+
+      expect(countLine()).toBe("Showing 20 of 45");
+    });
+
+    it("takes wheel input with no pause as momentum from reaching the end", () => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      renderOpen(many(45));
+
+      // The scroll that reaches the end: input arrives, then the page is there.
+      scrollAwayFromEnd();
+      wheel();
+      Reflect.deleteProperty(document.documentElement, "scrollHeight");
+      vi.advanceTimersByTime(100);
+      wheel();
+      expect(countLine()).toBe("Showing 20 of 45");
+
+      vi.advanceTimersByTime(300);
+      wheel();
+      expect(countLine()).toBe("Showing 40 of 45");
+    });
+
+    it("ignores a swipe that began before the page reached its end", () => {
+      renderOpen(many(45));
+
+      scrollAwayFromEnd();
+      fireEvent.touchStart(window, { touches: [{ clientY: 600 }] });
+      Reflect.deleteProperty(document.documentElement, "scrollHeight");
+      fireEvent.touchMove(window, { touches: [{ clientY: 400 }] });
+
+      expect(countLine()).toBe("Showing 20 of 45");
+    });
+
+    it("never shows more for the keyboard, Tab included", async () => {
+      const user = userEvent.setup();
+      renderOpen(many(45));
+      screen.getByRole("button", { name: "Show 20 more" }).focus();
+
+      await user.keyboard("{End}{PageDown}{ArrowDown}");
+      await user.tab();
+
+      expect(countLine()).toBe("Showing 20 of 45");
+    });
+
+    it("stops once every card is drawn", () => {
+      renderOpen(many(30));
+
+      wheel();
+      expect(countLine()).toBe("Showing 30 of 30");
+
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.advanceTimersByTime(400);
+      wheel();
+      expect(countLine()).toBe("Showing 30 of 30");
+    });
+
+    it("watches a button that appears when the list grows past a set", () => {
+      const view = render(
+        <TasksView
+          tasks={many(20)}
+          categories={categories}
+          initialSort="updated_desc"
+          initialCollapsed={{ ...SECTION_COLLAPSE_DEFAULTS, closed: false }}
+        />
+      );
+      view.rerender(
+        <TasksView
+          tasks={many(25)}
+          categories={categories}
+          initialSort="updated_desc"
+          initialCollapsed={{ ...SECTION_COLLAPSE_DEFAULTS, closed: false }}
+        />
+      );
+
+      wheel();
+
+      expect(countLine()).toBe("Showing 25 of 25");
+    });
   });
 });
