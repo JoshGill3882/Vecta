@@ -354,7 +354,7 @@ Open and In Progress always draw every card: `TaskSection` pages only when it is
   Reaching the end therefore shows the count line and the button, and only a further scroll adds the set.
   Loading as the button came into view instead would push both away the moment they appeared, so neither would be seen until the last set.
 - **Momentum from the scroll that reached the end does not count.**
-  A trackpad flick goes on sending wheel input after the page stops, so wheel input counts only after a pause of `WHEEL_PAUSE_MS` (300ms), and a swipe only if it began at the end and travels `SWIPE_DISTANCE_PX` (40px) up the screen, adding one set however far it goes.
+  A trackpad flick goes on sending wheel input after the page stops, so wheel input counts only after a pause of `WHEEL_PAUSE_MS` (300ms), and a swipe only if it began at the end and travels `SWIPE_DISTANCE_PX` (10px) up the screen, adding one set however far it goes.
 - **Keyboard scrolling never loads more, Tab included.**
   Only wheel and touch input count, so a keyboard user presses the button.
   Tabbing through the last cards scrolls the button into view while focus is still on a card, so anything that loaded on the button coming into view would load on Tab too, putting the new cards above the reader without warning.

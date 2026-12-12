@@ -14,6 +14,7 @@ import { toast } from "sonner";
 import type { TaskDTO } from "@/src/shared/lib/dtos/tasks";
 import type { CategoryDTO } from "@/src/shared/lib/dtos/categories";
 import { useCollapsedSections } from "@/src/features/tasks/hooks/use-collapsed-sections";
+import { SWIPE_DISTANCE_PX } from "@/src/features/tasks/hooks/use-scroll-past-end";
 import {
   SECTION_COLLAPSE_COOKIE,
   SECTION_COLLAPSE_DEFAULTS,
@@ -782,13 +783,13 @@ describe("TasksView Closed section paging", () => {
       expect(document.activeElement).toBe(search);
     });
 
-    it("shows the next set on a swipe up of at least 40px", () => {
+    it("shows the next set on a swipe up of at least the swipe distance", () => {
       renderOpen(many(45));
 
-      swipe(500, 470);
+      swipe(500, 500 - SWIPE_DISTANCE_PX + 1);
       expect(countLine()).toBe("Showing 20 of 45");
 
-      swipe(500, 460);
+      swipe(500, 500 - SWIPE_DISTANCE_PX);
       expect(countLine()).toBe("Showing 40 of 45");
     });
 
