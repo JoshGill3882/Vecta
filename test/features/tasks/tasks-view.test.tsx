@@ -12,7 +12,7 @@ import {
 } from "@/src/features/tasks/lib/section-collapse";
 import { tasksEmptyStateHeadingId } from "@/src/features/tasks/components/tasks-empty-state";
 import { taskSectionHeaderId } from "@/src/features/tasks/components/list/task-section";
-import { resize } from "@/test/support/observers";
+import { place, resize } from "@/test/support/observers";
 import { expectSearchRowAligned } from "@/test/support/search-row";
 
 // `useServerAction` calls `useRouter().refresh()` after every action, and there
@@ -726,5 +726,68 @@ describe("TasksView Closed section paging", () => {
     await user.click(screen.getByRole("button", { name: "Show 10 more" }));
     await user.clear(search);
     expect(countLine()).toBe("Showing 20 of 45");
+  });
+
+  it("shows the next set when the button scrolls into view, leaving focus where it was", () => {
+    renderOpen(many(30));
+    const search = screen.getByRole("searchbox", { name: "Search tasks" });
+    search.focus();
+
+    place(screen.getByRole("button", { name: "Show 10 more" }), 600);
+
+    expect(closedTitles()).toHaveLength(30);
+    expect(countLine()).toBe("Showing 30 of 30");
+    expect(document.activeElement).toBe(search);
+  });
+
+  it("does nothing while the button is out of view", () => {
+    renderOpen(many(30));
+
+    place(screen.getByRole("button", { name: "Show 10 more" }), -200);
+
+    expect(countLine()).toBe("Showing 20 of 30");
+  });
+
+  it("keeps showing sets while the button stays in view", () => {
+    renderOpen(many(45));
+
+    place(screen.getByRole("button", { name: "Show 20 more" }), 600);
+
+    expect(closedTitles()).toHaveLength(45);
+    expect(screen.queryByRole("button", { name: /^Show \d+ more$/ })).toBeNull();
+  });
+
+  it("waits for a press when the button was reached with Tab", () => {
+    renderOpen(many(30));
+    const button = screen.getByRole("button", { name: "Show 10 more" });
+    button.focus();
+
+    place(button, 600);
+
+    expect(countLine()).toBe("Showing 20 of 30");
+    expect(document.activeElement).toBe(button);
+  });
+
+  it("watches a button that appears when the list grows past a set", () => {
+    const view = render(
+      <TasksView
+        tasks={many(20)}
+        categories={categories}
+        initialSort="updated_desc"
+        initialCollapsed={{ ...SECTION_COLLAPSE_DEFAULTS, closed: false }}
+      />
+    );
+    view.rerender(
+      <TasksView
+        tasks={many(25)}
+        categories={categories}
+        initialSort="updated_desc"
+        initialCollapsed={{ ...SECTION_COLLAPSE_DEFAULTS, closed: false }}
+      />
+    );
+
+    place(screen.getByRole("button", { name: "Show 5 more" }), 600);
+
+    expect(countLine()).toBe("Showing 25 of 25");
   });
 });
