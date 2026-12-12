@@ -6,7 +6,7 @@ import { useEffect, useEffectEvent, type RefObject } from "react";
 export const WHEEL_PAUSE_MS = 300;
 
 /** How far a swipe must travel up the screen to count. */
-export const SWIPE_DISTANCE_PX = 40;
+export const SWIPE_DISTANCE_PX = 10;
 
 /** Whether the page is scrolled to its end with an element wholly on screen.
  *
