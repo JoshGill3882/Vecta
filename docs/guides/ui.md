@@ -349,11 +349,17 @@ Open and In Progress always draw every card: `TaskSection` pages only when it is
 - **A press moves focus to the first card it revealed.**
   The new cards appear above the button, so a keyboard user left on it would have to tab back up to reach them.
   The press records that card's task in a ref, and an effect focuses its title button by `taskCardTitleId` (`task-card.tsx`) once it has rendered.
-- **Scrolling the button into view adds the next set by itself**, leaving focus where it is.
-  An `IntersectionObserver` watches the button, so nothing runs while the reader is elsewhere on the page.
-  The observer is replaced after each set, and a new one reports straight away, so a button still in view after a set loads the one after; in practice the new cards push it off screen.
-- **Tab never loads more.**
-  A button reached with Tab is in view too, but drawing then would put the new cards above the focused button and the next Tab would skip past them, so the observer ignores the button while it has focus and the reader presses it instead.
+- **Scrolling on at the end of the page adds the next set by itself**, leaving focus where it is.
+  `useScrollPastEnd` (`src/features/tasks/hooks/use-scroll-past-end.ts`) counts a wheel scroll down or a swipe up started while the page is already at its end with the button wholly on screen.
+  Reaching the end therefore shows the count line and the button, and only a further scroll adds the set.
+  Loading as the button came into view instead would push both away the moment they appeared, so neither would be seen until the last set.
+- **Momentum from the scroll that reached the end does not count.**
+  A trackpad flick goes on sending wheel input after the page stops, so wheel input counts only after a pause of `WHEEL_PAUSE_MS` (300ms), and a swipe only if it began at the end and travels `SWIPE_DISTANCE_PX` (40px) up the screen, adding one set however far it goes.
+- **Keyboard scrolling never loads more, Tab included.**
+  Only wheel and touch input count, so a keyboard user presses the button.
+  Tabbing through the last cards scrolls the button into view while focus is still on a card, so anything that loaded on the button coming into view would load on Tab too, putting the new cards above the reader without warning.
+- **The listeners are passive and on the window**, attached only while the button is on the page, and each event is one check of the time or the scroll position.
+  They stay attached across sets, so the pause is measured across a load too: the hook reads the latest count through `useEffectEvent` rather than re-subscribing when it changes.
 
 ## Searching and sorting the Categories page
 
