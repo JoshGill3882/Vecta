@@ -9,6 +9,15 @@ import { DuePill } from "@/src/features/tasks/components/due-pill";
 import { TaskCardMenu } from "./task-card-menu";
 import { Highlight } from "@/src/shared/components/highlight";
 
+/** DOM id of a card's title button, which is the card's keyboard route in.
+ *
+ * @param taskId The task the card shows.
+ * @returns The DOM id of that card's title button.
+ */
+export function taskCardTitleId(taskId: string) {
+  return `task-card-${taskId}`;
+}
+
 /** One task in the list: title, status, category, age. */
 export function TaskCard({
   task,
@@ -62,6 +71,7 @@ export function TaskCard({
               default, so without it a drag across the title selects nothing and
               reads as a plain click — opening the dialog mid-gesture. */}
           <button
+            id={taskCardTitleId(task.id)}
             type="button"
             className="focus-visible:ring-ring/50 cursor-pointer rounded-md text-left outline-none select-text focus-visible:ring-3"
           >

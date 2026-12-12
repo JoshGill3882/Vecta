@@ -14,6 +14,7 @@ import type { TaskDTO, TaskStatus } from "@/src/shared/lib/dtos/tasks";
 import { STATUS_ACCENT } from "@/src/shared/lib/task-status";
 import { cn } from "@/src/shared/lib/utils";
 
+import { PagedTaskCards } from "./paged-task-cards";
 import { TaskCard } from "./task-card";
 
 /** DOM id of a section's header button.
@@ -76,6 +77,8 @@ export function TaskSection({
   onDelete,
   needle,
   now,
+  pageSize = Infinity,
+  narrowed = false,
 }: {
   status: TaskStatus;
   label: string;
@@ -89,6 +92,10 @@ export function TaskSection({
   needle: string;
   /** The moment due dates are measured against, shared by every card. */
   now: Date;
+  /** How many cards to draw at a time, with a Show more button below; every card when omitted. */
+  pageSize?: number;
+  /** Whether anything is narrowing the list, which sends a paged section back to its first set when it changes. */
+  narrowed?: boolean;
 }) {
   // A section with nothing in it has nothing to collapse, so it does not offer the control:
   // heading only, no chevron and no body, and with nothing to scroll past, no pinning. The
@@ -128,8 +135,11 @@ export function TaskSection({
       </PinnedLayer>
 
       <CollapsibleContent>
-        <div className="mt-2 flex flex-col gap-2.5">
-          {tasks.map((task) => (
+        <PagedTaskCards
+          tasks={tasks}
+          pageSize={pageSize}
+          narrowed={narrowed}
+          renderCard={(task) => (
             <TaskCard
               key={task.id}
               task={task}
@@ -139,8 +149,8 @@ export function TaskSection({
               needle={needle}
               now={now}
             />
-          ))}
-        </div>
+          )}
+        />
       </CollapsibleContent>
     </Collapsible>
   );
