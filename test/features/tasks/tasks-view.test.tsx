@@ -1,5 +1,13 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { act, render, renderHook, screen, waitFor, within } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  renderHook,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { toast } from "sonner";
 
@@ -12,7 +20,7 @@ import {
 } from "@/src/features/tasks/lib/section-collapse";
 import { tasksEmptyStateHeadingId } from "@/src/features/tasks/components/tasks-empty-state";
 import { taskSectionHeaderId } from "@/src/features/tasks/components/list/task-section";
-import { place, resize } from "@/test/support/observers";
+import { resize } from "@/test/support/observers";
 import { expectSearchRowAligned } from "@/test/support/search-row";
 
 // `useServerAction` calls `useRouter().refresh()` after every action, and there
@@ -728,66 +736,174 @@ describe("TasksView Closed section paging", () => {
     expect(countLine()).toBe("Showing 20 of 45");
   });
 
-  it("shows the next set when the button scrolls into view, leaving focus where it was", () => {
-    renderOpen(many(30));
-    const search = screen.getByRole("searchbox", { name: "Search tasks" });
-    search.focus();
+  describe("scrolling on at the end of the page", () => {
+    /** Scrolls the mouse wheel.
+     *
+     * @param deltaY How far, down when positive.
+     */
+    function wheel(deltaY = 100) {
+      fireEvent.wheel(window, { deltaY });
+    }
 
-    place(screen.getByRole("button", { name: "Show 10 more" }), 600);
+    /** Drags one finger up or down the screen.
+     *
+     * @param fromY Where the touch starts, from the top of the window.
+     * @param toY Where it moves to.
+     */
+    function swipe(fromY: number, toY: number) {
+      fireEvent.touchStart(window, { touches: [{ clientY: fromY }] });
+      fireEvent.touchMove(window, { touches: [{ clientY: toY }] });
+    }
 
-    expect(closedTitles()).toHaveLength(30);
-    expect(countLine()).toBe("Showing 30 of 30");
-    expect(document.activeElement).toBe(search);
-  });
+    /** Makes the page taller than the window, so it is not scrolled to its end.
+     *
+     * jsdom lays nothing out, so the page otherwise has no height and always is.
+     */
+    function scrollAwayFromEnd() {
+      Object.defineProperty(document.documentElement, "scrollHeight", {
+        configurable: true,
+        value: 5000,
+      });
+    }
 
-  it("does nothing while the button is out of view", () => {
-    renderOpen(many(30));
+    afterEach(() => {
+      Reflect.deleteProperty(document.documentElement, "scrollHeight");
+      vi.useRealTimers();
+    });
 
-    place(screen.getByRole("button", { name: "Show 10 more" }), -200);
+    it("shows the next set on a wheel scroll down, leaving focus where it was", () => {
+      renderOpen(many(45));
+      const search = screen.getByRole("searchbox", { name: "Search tasks" });
+      search.focus();
 
-    expect(countLine()).toBe("Showing 20 of 30");
-  });
+      wheel();
 
-  it("keeps showing sets while the button stays in view", () => {
-    renderOpen(many(45));
+      expect(countLine()).toBe("Showing 40 of 45");
+      expect(document.activeElement).toBe(search);
+    });
 
-    place(screen.getByRole("button", { name: "Show 20 more" }), 600);
+    it("shows the next set on a swipe up of at least 40px", () => {
+      renderOpen(many(45));
 
-    expect(closedTitles()).toHaveLength(45);
-    expect(screen.queryByRole("button", { name: /^Show \d+ more$/ })).toBeNull();
-  });
+      swipe(500, 470);
+      expect(countLine()).toBe("Showing 20 of 45");
 
-  it("waits for a press when the button was reached with Tab", () => {
-    renderOpen(many(30));
-    const button = screen.getByRole("button", { name: "Show 10 more" });
-    button.focus();
+      swipe(500, 460);
+      expect(countLine()).toBe("Showing 40 of 45");
+    });
 
-    place(button, 600);
+    it("shows one set per swipe, however far it goes", () => {
+      renderOpen(many(45));
 
-    expect(countLine()).toBe("Showing 20 of 30");
-    expect(document.activeElement).toBe(button);
-  });
+      fireEvent.touchStart(window, { touches: [{ clientY: 600 }] });
+      fireEvent.touchMove(window, { touches: [{ clientY: 550 }] });
+      fireEvent.touchMove(window, { touches: [{ clientY: 400 }] });
 
-  it("watches a button that appears when the list grows past a set", () => {
-    const view = render(
-      <TasksView
-        tasks={many(20)}
-        categories={categories}
-        initialSort="updated_desc"
-        initialCollapsed={{ ...SECTION_COLLAPSE_DEFAULTS, closed: false }}
-      />
-    );
-    view.rerender(
-      <TasksView
-        tasks={many(25)}
-        categories={categories}
-        initialSort="updated_desc"
-        initialCollapsed={{ ...SECTION_COLLAPSE_DEFAULTS, closed: false }}
-      />
-    );
+      expect(countLine()).toBe("Showing 40 of 45");
+    });
 
-    place(screen.getByRole("button", { name: "Show 5 more" }), 600);
+    it("ignores a wheel scroll up and a swipe down", () => {
+      renderOpen(many(45));
 
-    expect(countLine()).toBe("Showing 25 of 25");
+      wheel(-100);
+      swipe(400, 500);
+
+      expect(countLine()).toBe("Showing 20 of 45");
+    });
+
+    it("ignores scrolling while the page is short of its end", () => {
+      renderOpen(many(45));
+      scrollAwayFromEnd();
+
+      wheel();
+      swipe(500, 400);
+
+      expect(countLine()).toBe("Showing 20 of 45");
+    });
+
+    it("ignores scrolling while the button is off screen", () => {
+      renderOpen(many(45));
+      const button = screen.getByRole("button", { name: "Show 20 more" });
+      vi.spyOn(button, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 2000, 120, 40));
+
+      wheel();
+      swipe(500, 400);
+
+      expect(countLine()).toBe("Showing 20 of 45");
+    });
+
+    it("takes wheel input with no pause as momentum from reaching the end", () => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      renderOpen(many(45));
+
+      // The scroll that reaches the end: input arrives, then the page is there.
+      scrollAwayFromEnd();
+      wheel();
+      Reflect.deleteProperty(document.documentElement, "scrollHeight");
+      vi.advanceTimersByTime(100);
+      wheel();
+      expect(countLine()).toBe("Showing 20 of 45");
+
+      vi.advanceTimersByTime(300);
+      wheel();
+      expect(countLine()).toBe("Showing 40 of 45");
+    });
+
+    it("ignores a swipe that began before the page reached its end", () => {
+      renderOpen(many(45));
+
+      scrollAwayFromEnd();
+      fireEvent.touchStart(window, { touches: [{ clientY: 600 }] });
+      Reflect.deleteProperty(document.documentElement, "scrollHeight");
+      fireEvent.touchMove(window, { touches: [{ clientY: 400 }] });
+
+      expect(countLine()).toBe("Showing 20 of 45");
+    });
+
+    it("never shows more for the keyboard, Tab included", async () => {
+      const user = userEvent.setup();
+      renderOpen(many(45));
+      screen.getByRole("button", { name: "Show 20 more" }).focus();
+
+      await user.keyboard("{End}{PageDown}{ArrowDown}");
+      await user.tab();
+
+      expect(countLine()).toBe("Showing 20 of 45");
+    });
+
+    it("stops once every card is drawn", () => {
+      renderOpen(many(30));
+
+      wheel();
+      expect(countLine()).toBe("Showing 30 of 30");
+
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.advanceTimersByTime(400);
+      wheel();
+      expect(countLine()).toBe("Showing 30 of 30");
+    });
+
+    it("watches a button that appears when the list grows past a set", () => {
+      const view = render(
+        <TasksView
+          tasks={many(20)}
+          categories={categories}
+          initialSort="updated_desc"
+          initialCollapsed={{ ...SECTION_COLLAPSE_DEFAULTS, closed: false }}
+        />
+      );
+      view.rerender(
+        <TasksView
+          tasks={many(25)}
+          categories={categories}
+          initialSort="updated_desc"
+          initialCollapsed={{ ...SECTION_COLLAPSE_DEFAULTS, closed: false }}
+        />
+      );
+
+      wheel();
+
+      expect(countLine()).toBe("Showing 25 of 25");
+    });
   });
 });
