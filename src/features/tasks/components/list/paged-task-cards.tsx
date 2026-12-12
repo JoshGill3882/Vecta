@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Button } from "@/src/shared/components/ui/button";
 import type { TaskDTO } from "@/src/shared/lib/dtos/tasks";
 
+import { useScrollPastEnd } from "@/src/features/tasks/hooks/use-scroll-past-end";
 import { showMoreState } from "@/src/features/tasks/lib/show-more";
 
 import { taskCardTitleId } from "./task-card";
@@ -15,8 +16,9 @@ import { taskCardTitleId } from "./task-card";
  * starts or ends, so a search never opens on a long run of cards left over from
  * browsing. It is held in memory only: a reload starts from one set too.
  *
- * Scrolling the button into view draws the next set as a press would, so
- * reading down the list carries on without stopping.
+ * Scrolling on once the end of the page and the button are on screen draws
+ * the next set as a press would, so reading down the list carries on without
+ * reaching for the button.
  */
 export function PagedTaskCards({
   tasks,
@@ -54,26 +56,13 @@ export function PagedTaskCards({
     document.getElementById(taskCardTitleId(id))?.focus();
   }, [drawn]);
 
-  // Watched with an IntersectionObserver rather than a scroll listener, so it
-  // costs nothing while the reader is elsewhere on the page. Focus stays where
-  // it is, since the reader is scrolling rather than tabbing. A button reached
-  // with Tab is in view too, but drawing then would put the new cards above
-  // it, and the next Tab would skip past them, so it waits for a press. The
-  // observer is replaced after every set: a new one reports straight away, so
-  // a button still in view draws the set after. `next` is listed because the
-  // button can appear without `drawn` changing, when the list grows past a set.
+  // Reaching the end shows the count line and the button, and only a further
+  // scroll draws the set, so neither is pushed away the moment it arrives.
+  // Focus stays where it is, since the reader is scrolling rather than tabbing.
+  // Keyboard scrolling never counts, Tab included: a keyboard user presses the
+  // button, which keeps the new cards from appearing above a focused button.
   const buttonRef = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    const button = buttonRef.current;
-    if (!button) return;
-    const observer = new IntersectionObserver(([entry]) => {
-      if (entry.isIntersecting && document.activeElement !== button) {
-        setShown(drawn + pageSize);
-      }
-    });
-    observer.observe(button);
-    return () => observer.disconnect();
-  }, [drawn, next, pageSize]);
+  useScrollPastEnd(buttonRef, next > 0, () => setShown(drawn + pageSize));
 
   /** Draws the next set and moves focus to its first card. */
   function showMore() {
