@@ -39,6 +39,8 @@ Internal refactors that change nothing observable are not listed.
   Focus now stays in the box, as on the Logs page, and a long search no longer runs underneath the button
 - **The filter and sort buttons beside the search box sat shorter than it on a desktop**, on the task list (Due, Category and Sort) and the Logs page (Level, Source and the time range).
   They now stand as tall as the box, so the row lines up; on a touch screen they were already the same height
+- **New task and New category took a row of their own on a phone**, stretched across the page below the heading, and that row stayed pinned above the list as it scrolled.
+  They now sit beside the heading at every width, shrinking to a square **+** button on a narrow screen as **Export** and **Purge** do on the Logs page, so a long list gets that room back
 
 ## [1.3.0] - 2026-11-25
 

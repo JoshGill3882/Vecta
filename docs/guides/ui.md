@@ -1,7 +1,7 @@
 # UI & frontend
 
 How the frontend is put together:
-the component toolkit, where components live, how to add a page, how a page's headings and toolbars stay in view, how a long page gets back to its top, and how theming works.
+the component toolkit, where components live, how to add a page, how a page's header lays out its heading and buttons, how a page's headings and toolbars stay in view, how a long page gets back to its top, and how theming works.
 Task-oriented — for what is planned next see [`ROADMAP.md`](../../ROADMAP.md).
 
 ## Toolkit
@@ -65,7 +65,27 @@ The Logs button beside Log out lives in the same file and is marked as the curre
    Keep it a Server Component; push only interactive bits into `"use client"` children beside it.
 3. If it needs a nav tab, add an entry to the `TABS` array in `src/shared/components/shell/nav-tabs.tsx`.
 4. Server actions for the feature go in its `actions.tsx` (`src/features/widgets/actions.tsx`) — see the [Server Actions guide](./server-actions.md).
-5. If it shows a list that grows long, pin its heading and toolbar; see [Pinned headings and toolbars](#pinned-headings-and-toolbars).
+5. Open the view with a header holding its `<h1>` and its main buttons; see [Page headers](#page-headers).
+6. If it shows a list that grows long, pin its heading and toolbar; see [Pinned headings and toolbars](#pinned-headings-and-toolbars).
+
+## Page headers
+
+Each page opens with a header holding its `<h1>`, a line under it, and the page's main buttons: **New task** on the Task list, **New category** on the Categories page, and **Export** and **Purge** on the Logs page.
+The header sits in the page's pinned bar, so it stays on screen while the list scrolls, and on a phone every row of it is a row less of the list.
+
+- **The heading and its buttons share one row at every width.**
+  A button on a row of its own below the heading would be a row the pinned bar keeps above the list for as long as the page is open.
+  The header is a `flex` row with `justify-between`, and the column holding the heading and its line takes `min-w-0`, so a long line wraps rather than pushing the buttons off the edge; a `Button` is already `shrink-0`.
+- **Below 520px each button shrinks to its icon**, a 44px square, through `max-[520px]:size-11 max-[520px]:gap-0 max-[520px]:px-0`.
+  Its label sits in a span marked `max-[520px]:sr-only`, hidden visually rather than removed, so a screen reader still names the button, and `title` names it for a pointer.
+  Anything else in the button that only makes sense beside the label, such as Export's chevron, is hidden there too.
+- **The line under the heading varies with the data**, such as a count that changes as the list is narrowed, so it can take one line or two.
+  From 520px up the buttons are bottom-aligned with it (`items-end`).
+  Below 520px the Task list's and the Categories page's headers line their button up with the heading instead (`max-[520px]:items-start`), so the line wraps beside the button without squeezing it, and the button stays put however many lines the line takes.
+  The Logs page's header keeps `items-end` at every width.
+- **A header with no button gives the heading the whole row**, as the Categories page's does while its create form is open.
+- **The tests check the classes, not the layout.**
+  jsdom applies no media queries, so the view tests check that the header does not stack and that each button keeps its name and tooltip, and the narrow layout itself is checked in a browser.
 
 ## Pinned headings and toolbars
 
@@ -464,9 +484,8 @@ What goes in the file, and how it is streamed, is in [Logging](./logging.md#expo
 - **It says what it will export before anything is picked:** "All 1,204 entries" with no filter on, or "The 12 entries matching your filters", counting the page's `matching`, with a search or a range counting as a filter.
 - **It is disabled when that is nothing.**
   `disabled` goes on the `DropdownMenuTrigger`, which passes it to the button and keeps the menu from opening.
-- **Below 520px it shrinks to its icon**, a 44px square, so the header keeps the heading and its actions on one row rather than wrapping them underneath.
-  The label is `sr-only` there rather than removed, so a screen reader still names the button, and `title` names it for a pointer.
-  The actions sit in their own `shrink-0` flex group beside the heading, which has `min-w-0` so a long count gives way first.
+- **Below 520px it shrinks to its icon**, a 44px square, with its chevron hidden, as every header button does; see [Page headers](#page-headers).
+  The actions sit in their own `shrink-0` flex group beside the heading, so the two buttons stay together.
 - **It is a Server Component.**
   It renders the shared dropdown, whose parts are the client components, so the menu adds no client code of its own.
 
