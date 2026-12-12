@@ -6,7 +6,7 @@ export type CollapsedMap = Record<TaskStatus, boolean>;
 /** The cookie collapsed state is stored under. */
 export const SECTION_COLLAPSE_COOKIE = "vecta_collapsed";
 
-/** Closed work is the lease interesting on arrival, so it starts folded away. */
+/** Closed work is the least interesting on arrival, so it starts folded away. */
 export const SECTION_COLLAPSE_DEFAULTS: CollapsedMap = {
   open: false,
   in_progress: false,
