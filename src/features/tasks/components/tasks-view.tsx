@@ -191,13 +191,15 @@ export function TasksView({
           bar; flow-root keeps the last row's bottom margin inside it, so the
           list never shows through a gap under the bar. */}
       <PinnedLayer level={0} className={cn(PINNED_BAR, "-mt-3.5 flow-root pt-3.5")}>
-        {/* Stacks below `sm`. Side by side, the button is bottom-aligned to a
-            subtitle whose line count varies with the data, so it sits at a
-            different height on each page — and a subtitle that wraps squeezes the
-            button as well, since neither this header nor Categories' reserves space
-            for it. Stacking sidesteps both, and matches Categories. */}
-        <header className="mb-[18px] flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between sm:gap-4">
-          <div>
+        {/* One row at every width, as on the Logs page, so the pinned bar is no
+            taller than it needs to be on a phone. Below 520px the button shrinks
+            to its icon and sits level with the heading rather than the subtitle's
+            last line, so a subtitle that wraps flows beside it without squeezing
+            it or moving it. The subtitle's length varies with the data, and on a
+            narrow screen it is the part most likely to wrap. Categories' header
+            does the same. */}
+        <header className="mb-[18px] flex items-end justify-between gap-4 max-[520px]:items-start">
+          <div className="min-w-0">
             <h1 className="text-[23px] font-semibold tracking-[-0.02em]">Your tasks</h1>
             <p role="status" className="text-text-3 mt-1 text-[13.5px]">
               {narrowing.narrowed
@@ -205,9 +207,17 @@ export function TasksView({
                 : `${tasks.length} ${tasks.length === 1 ? "task" : "tasks"} across ${categories.length} ${categories.length === 1 ? "category" : "categories"}`}
             </p>
           </div>
-          <Button size="lg" onClick={openCreate} className="w-full sm:w-auto">
+          {/* The label is hidden visually rather than removed, so a screen
+              reader still names the icon-only button, and `title` names it for
+              a pointer. */}
+          <Button
+            size="lg"
+            onClick={openCreate}
+            title="New task"
+            className="max-[520px]:size-11 max-[520px]:gap-0 max-[520px]:px-0"
+          >
             <Plus className="size-4" />
-            New task
+            <span className="max-[520px]:sr-only">New task</span>
           </Button>
         </header>
 
