@@ -292,7 +292,9 @@ describe("PurgeDialog", () => {
         expect(toast.error).toHaveBeenCalledWith("Something went wrong. Please try again.")
       );
       expect(screen.getByRole("alertdialog")).toBe(dialog);
-      within(dialog).getByRole("button", { name: "Purge 12 entries" });
+      // The toast is reported before the pending state ends, so the button can
+      // still read "Purging…" for a moment after it.
+      await within(dialog).findByRole("button", { name: "Purge 12 entries" });
       expect(push).not.toHaveBeenCalled();
     });
 
