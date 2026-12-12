@@ -108,9 +108,11 @@ export function CategoriesView({
           list, and the stack's scroll margin brings a form's name field into
           view below the bar when it takes focus. */}
       <PinnedLayer level={0} className={cn(PINNED_BAR, "-mt-3.5 flow-root pt-3.5")}>
-        {/* Stacks below `sm` — see tasks-view.tsx for why. */}
-        <header className="mb-[18px] flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between sm:gap-4">
-          <div>
+        {/* One row at every width, with the button shrinking to its icon below
+            520px; see tasks-view.tsx for why. The heading keeps the whole row
+            while the create form is open, since the form replaces the button. */}
+        <header className="mb-[18px] flex items-end justify-between gap-4 max-[520px]:items-start">
+          <div className="min-w-0">
             <h1
               ref={headingRef}
               tabIndex={-1}
@@ -132,10 +134,11 @@ export function CategoriesView({
                 setAdding(true);
                 setEditingId(null);
               }}
-              className="w-full sm:w-auto"
+              title="New category"
+              className="max-[520px]:size-11 max-[520px]:gap-0 max-[520px]:px-0"
             >
               <Plus className="size-4" />
-              New category
+              <span className="max-[520px]:sr-only">New category</span>
             </Button>
           )}
         </header>

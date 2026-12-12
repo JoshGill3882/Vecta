@@ -399,6 +399,48 @@ describe("CategoriesView pinned bar", () => {
     expect(within(bar()).getByRole("button", { name: /^Sort:/ })).toBeDefined();
   });
 
+  /** The page header holding the heading and New category.
+   *
+   * @returns The header.
+   */
+  function header(): HTMLElement {
+    return screen.getByRole("heading", { level: 1, name: "Categories" }).closest("header")!;
+  }
+
+  // jsdom applies no media queries, so these check the classes that lay out
+  // the narrow header, and what the icon-only button keeps: a name for a screen
+  // reader and a tooltip for a pointer, with the label hidden visually rather
+  // than removed.
+  it("keeps the heading and New category on one row at every width", () => {
+    renderView();
+
+    expect(header().className).not.toContain("flex-col");
+    // Level with the heading when narrow, so a subtitle that wraps cannot move it.
+    expect(header().className).toContain("max-[520px]:items-start");
+    expect(screen.getByRole("button", { name: "New category" }).className).not.toContain("w-full");
+  });
+
+  it("keeps New category's name on a narrow screen, where only its icon shows", () => {
+    renderView();
+
+    const button = screen.getByRole("button", { name: "New category" });
+    expect(button.getAttribute("title")).toBe("New category");
+    expect(button.className).toContain("max-[520px]:size-11");
+    const label = Array.from(button.querySelectorAll("span")).find(
+      (s) => s.textContent === "New category"
+    );
+    expect(label?.className).toContain("max-[520px]:sr-only");
+    expect(label?.className).not.toContain("hidden");
+  });
+
+  it("leaves the heading alone in its header while the create form is open", async () => {
+    renderView();
+
+    await userEvent.click(screen.getByRole("button", { name: "New category" }));
+
+    expect(within(header()).queryByRole("button")).toBeNull();
+  });
+
   it("keeps the list out of the bar, so it scrolls beneath", () => {
     renderView();
 
