@@ -56,6 +56,8 @@ A reason can stop being true, so these are arguments rather than final answers â
   Nothing in this repository will be held back or degraded to make room for one.
 - **Feature parity with Trello, Jira or Linear.** Vecta borrows from them and is not trying to replace them.
   "Tool X has this" is not on its own an argument for adding it here.
+- **A saved default search for the task list.** Opening the task list always shows every task, and a narrowed view such as "overdue Work tasks" is a bookmark away, since the address keeps the search and filters.
+  A list that opened already narrowed could make tasks look lost, with nothing on screen saying why they were missing.
 - **Email notifications.** A scheduler, SMTP configuration and deliverability problems, in exchange for telling one person something about a tool they already have open.
   The cost is not close to the benefit for a single-user app.
 

@@ -274,9 +274,10 @@ A confirm that can be opened from inside another dialog therefore opts out of th
 
 ## Narrowing the task list
 
-The task list is narrowed **in the browser, never on the server**.
-`app/(app)/tasks/page.tsx` already fetches every task and hands the array to `TasksView` as props, so filtering it costs no round trip, no service function and no URL state.
+The task list is narrowed **in the browser, never on the server**, and what narrows it is **recorded in the page's address**.
+`app/(app)/tasks/page.tsx` already fetches every task and hands the array to `TasksView` as props, so filtering it costs no round trip and no service function.
 The trigger for revisiting that is the payload of fetching every task becoming a problem — not filtering feeling slow.
+The address only records the narrowing, so a reload, Back and a saved or shared link bring the same narrowed list back; see [The task list's address](#the-task-lists-address).
 
 **The matching logic lives in `src/features/tasks/lib/task-search.ts`, not in the view.**
 It is a pure module over `TaskDTO[]` — no state, no DOM, no clock: the due-date filter is handed the moment to measure from rather than reading it.
@@ -345,8 +346,38 @@ Several things here are easy to get wrong.
   While narrowing, that same section is dropped entirely: zero matches in a status says something about the query, not about what the status contains.
   Neither form touches the stored collapsed state, so a section that empties and refills returns to where the user left it.
 
-Do **not** debounce the input.
+Do **not** debounce the narrowing.
 Filtering an array already in memory is sub-millisecond; a debounce would only add latency the user can feel.
+Only the search's write to the address waits, for the reason given below.
+
+### The task list's address
+
+The search, the due-date options and the selected categories live in the address, such as `/tasks?q=invoice&due=overdue&due=today&category=none`, in the same shape as the Logs page's filters.
+
+- **The address is the only copy of the filters.**
+  `useTaskNarrowing` (`src/features/tasks/hooks/use-task-narrowing.ts`) reads the due-date options and categories through `useSearchParams` and `taskFiltersFromParams`, and holds no state of its own for them.
+  The server renders the page from the same address, so a narrowed link is narrowed from the first paint.
+- **It is written with the history API, not by navigating.**
+  Next follows `history.pushState` and `replaceState` through `useSearchParams` without asking the server for anything, so narrowing still makes no request, and the scroll stays where it is.
+  `router.push` would render the page again on the server and fetch every task to do it.
+- **A filter ticked or cleared adds a history entry**, so Back undoes it, and Clear all adds one entry for everything it clears.
+- **The search reaches the address once typing pauses**, 300ms after the last keystroke (`SEARCH_WRITE_WAIT`), and replaces the current entry rather than adding one, so Back steps past a search rather than through it a word at a time.
+  The list itself narrows on every keystroke; only the address waits, because browsers limit how often a page may change its address, and Safari throws once a page passes about 100 changes in 30 seconds.
+  The search box's text is therefore held in the hook as well, and a filter changed while the search is waiting writes both.
+- **The box follows the address when something else changes the search**, such as Back, by comparing the search it last saw in the component body, as the Logs page's search box does.
+  The search's own write arrives matching what is typed, so it never resets the box, and focus is never moved.
+- **Addresses come from `tasksHref`** (`src/features/tasks/lib/task-links.ts`).
+  It repeats a parameter for each value, writes the search first, then the due-date options and the categories in the menus' order with Uncategorised last as `none`, and leaves out a filter that is off.
+  The same narrowing therefore always makes the same address, and an un-narrowed list is plain `/tasks`.
+  Nothing is written when the address already says the same, so an equivalent address someone typed by hand is left as it is.
+- **An address is read, never trusted.**
+  `taskFiltersFromParams` drops what it does not recognise rather than failing: an unknown due-date option, any other parameter, and a search that is blank or given twice.
+  A category id is kept and then pruned against the categories that exist, as a category deleted while selected is, so a stale link never narrows the list to nothing.
+- **Plain `/tasks` always shows the whole list.**
+  Nothing remembers a narrowing beyond the address, so the tab in the top bar and a fresh visit start un-narrowed; why there is no saved default is in [`ROADMAP.md`](../../ROADMAP.md#not-planned).
+- **The sort order and the collapsed sections are not part of it.**
+  They are remembered preferences, in cookies; see [Remembering a preference](#remembering-a-preference).
+- **The tests stand in for Next's router** with `test/support/address.ts`, which follows jsdom's address and history, so a test reads back what the view wrote and can go Back.
 
 ## The Closed section's Show more
 
@@ -384,7 +415,7 @@ Open and In Progress always draw every card: `TaskSection` pages only when it is
 ## Searching and sorting the Categories page
 
 The Categories page is searched and sorted **in the browser**, like the task list and for the same reason: `app/(app)/categories/page.tsx` already hands `CategoriesView` every category and its task count, so neither costs a request, and the search needs no debounce.
-Nothing of the search reaches the URL or the server, and leaving the page forgets it; the order is remembered.
+Unlike the task list's, nothing of the search reaches the URL or the server, and leaving the page forgets it; the order is remembered.
 
 - **The matching lives in `src/features/categories/lib/category-search.ts`**, as the task list's lives in `task-search.ts`, so its cases are tested by calling `narrowCategories` rather than by rendering the page.
 - **The category being edited stays in the list until its editor closes**, whatever its name now says.
@@ -412,7 +443,7 @@ Nothing of the search reaches the URL or the server, and leaving the page forget
 
 ## The Logs page
 
-The Logs page (`src/features/logs/`) is narrowed **on the server, with its filters in the URL**: the opposite of the task list, for the opposite reason.
+The Logs page (`src/features/logs/`) is narrowed **on the server, with its filters in the URL**: the task list keeps its filters in the URL too, but narrows in the browser, for the opposite reason.
 The log grows with everything the app does, so the page reads one page of 50 entries through `listLogPage` rather than fetching the table.
 A filter therefore has to reach the server, and the URL is how it gets there.
 The header holds the Export menu, which downloads what the filters match, and Purge, which deletes entries behind a confirmation; see [The Export menu](#the-export-menu) and [Purge](#purge).

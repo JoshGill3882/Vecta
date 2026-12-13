@@ -21,18 +21,27 @@ import {
 } from "@/src/features/tasks/lib/section-collapse";
 import { tasksEmptyStateHeadingId } from "@/src/features/tasks/components/tasks-empty-state";
 import { taskSectionHeaderId } from "@/src/features/tasks/components/list/task-section";
+import { goBack, setAddress } from "@/test/support/address";
 import { resize } from "@/test/support/observers";
 import { expectSearchRowAligned } from "@/test/support/search-row";
 
 // `useServerAction` calls `useRouter().refresh()` after every action, and there
 // is no Next router in a test. Mocking the module is how any component reaching
 // `next/navigation` — directly or, as here, through a hook — becomes renderable.
+// The search and filters live in the address, so `useSearchParams` follows
+// jsdom's, and a router push or replace would be a navigation the list must
+// never make.
 const refresh = vi.fn();
-vi.mock("next/navigation", () => ({
-  useRouter: () => ({ refresh, push: vi.fn(), replace: vi.fn(), back: vi.fn() }),
-  usePathname: () => "/",
-  useSearchParams: () => new URLSearchParams(),
-}));
+const routerPush = vi.fn();
+const routerReplace = vi.fn();
+vi.mock("next/navigation", async () => {
+  const { useAddressSearchParams } = await import("@/test/support/address");
+  return {
+    useRouter: () => ({ refresh, push: routerPush, replace: routerReplace, back: vi.fn() }),
+    usePathname: () => "/tasks",
+    useSearchParams: useAddressSearchParams,
+  };
+});
 
 // Toasts render into a portal this view does not mount, so assertions would
 // have nothing to find. Stubbed to keep the action path quiet and observable.
@@ -98,6 +107,7 @@ function renderView(tasks: TaskDTO[]) {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  setAddress("/tasks");
 });
 
 describe("TasksView empty state", () => {
@@ -398,6 +408,173 @@ describe("TasksView due filter", () => {
     expect(screen.queryByRole("list", { name: "Active filters" })).toBeNull();
     expect(screen.getByRole("searchbox", { name: "Search tasks" })).toHaveProperty("value", "");
     expect(screen.getByRole("status").textContent).toBe("3 tasks across 1 category");
+  });
+});
+
+describe("TasksView narrowing in the address", () => {
+  const work: CategoryDTO = {
+    id: "c2",
+    name: "Work",
+    color: "#3b9eff",
+    createdAt: "2026-09-01T00:00:00.000Z",
+  };
+  const late = task({ id: "t1", title: "Renew the TLS certificate", dueAt: "2020-01-01" });
+  const undated = task({ id: "t2", title: "Tidy the README", categoryId: "c2" });
+  const invoice = task({ id: "t3", title: "Send the invoice", categoryId: "c1" });
+  const tasks = [late, undated, invoice];
+
+  /** Renders the view with two categories, so the category filter has a choice.
+   *
+   * @returns Testing Library's render result.
+   */
+  function renderNarrowable() {
+    return render(
+      <TasksView
+        tasks={tasks}
+        categories={[...categories, work]}
+        initialSort="updated_desc"
+        initialCollapsed={SECTION_COLLAPSE_DEFAULTS}
+      />
+    );
+  }
+
+  /** The search box. */
+  const searchbox = () => screen.getByRole("searchbox", { name: "Search tasks" });
+
+  /** Ticks one due-date option and closes the menu.
+   *
+   * @param user The user-event instance.
+   * @param name The option's name.
+   */
+  async function tickDue(user: ReturnType<typeof userEvent.setup>, name: string) {
+    await user.click(screen.getByRole("button", { name: "Due" }));
+    await user.click(await screen.findByRole("menuitemcheckbox", { name }));
+    await user.keyboard("{Escape}");
+  }
+
+  it("opens already narrowed by the search and filters in the address", () => {
+    setAddress("/tasks?q=renew&due=overdue");
+    renderNarrowable();
+
+    expect(searchbox()).toHaveProperty("value", "renew");
+    expect(screen.getByRole("status").textContent).toBe("1 of 3 tasks");
+    const chips = screen.getByRole("list", { name: "Active filters" });
+    expect(within(chips).getByText("“renew”")).toBeDefined();
+    expect(within(chips).getByText("Overdue")).toBeDefined();
+  });
+
+  it("reads Uncategorised and a category from the address", () => {
+    setAddress("/tasks?category=c2&category=none");
+    renderNarrowable();
+
+    expect(screen.getByRole("status").textContent).toBe("2 of 3 tasks");
+    expect(screen.queryByRole("button", { name: "Send the invoice" })).toBeNull();
+  });
+
+  it("drops what it does not recognise, rather than failing or narrowing to nothing", () => {
+    setAddress("/tasks?due=someday&category=cgone&sort=title_asc&q=%20%20");
+    renderNarrowable();
+
+    expect(screen.getByRole("status").textContent).toBe("3 tasks across 2 categories");
+    expect(screen.queryByRole("list", { name: "Active filters" })).toBeNull();
+  });
+
+  it("writes a ticked filter as a new history entry, which Back undoes", async () => {
+    const user = userEvent.setup();
+    renderNarrowable();
+    const entries = window.history.length;
+
+    await tickDue(user, "Overdue");
+
+    expect(window.location.search).toBe("?due=overdue");
+    expect(window.history.length).toBe(entries + 1);
+
+    await act(goBack);
+
+    expect(window.location.search).toBe("");
+    expect(screen.getByRole("status").textContent).toBe("3 tasks across 2 categories");
+  });
+
+  it("writes the search once typing pauses, replacing the entry rather than adding one", async () => {
+    const user = userEvent.setup();
+    renderNarrowable();
+    const entries = window.history.length;
+
+    await user.type(searchbox(), "invoice");
+
+    // The list narrows at once; only the address waits.
+    expect(screen.getByRole("status").textContent).toBe("1 of 3 tasks");
+    await waitFor(() => expect(window.location.search).toBe("?q=invoice"));
+    expect(window.history.length).toBe(entries);
+  });
+
+  it("writes the waiting search with a filter picked before it was written", async () => {
+    const user = userEvent.setup();
+    renderNarrowable();
+
+    await user.type(searchbox(), "renew");
+    await tickDue(user, "Overdue");
+
+    expect(window.location.search).toBe("?q=renew&due=overdue");
+  });
+
+  it("puts the search box back as Back finds it, keeping focus in the box", async () => {
+    const user = userEvent.setup();
+    renderNarrowable();
+
+    await user.type(searchbox(), "renew");
+    await waitFor(() => expect(window.location.search).toBe("?q=renew"));
+    await tickDue(user, "Overdue");
+    await user.click(searchbox());
+    await user.clear(searchbox());
+    await user.type(searchbox(), "tidy");
+    await waitFor(() => expect(window.location.search).toBe("?q=tidy&due=overdue"));
+
+    await act(goBack);
+
+    expect(window.location.search).toBe("?q=renew");
+    expect(searchbox()).toHaveProperty("value", "renew");
+    expect(document.activeElement).toBe(searchbox());
+    expect(screen.getByRole("status").textContent).toBe("1 of 3 tasks");
+  });
+
+  it("writes plain /tasks once Clear all takes everything off", async () => {
+    const user = userEvent.setup();
+    setAddress("/tasks?q=renew&due=overdue&category=c1");
+    renderNarrowable();
+
+    await user.click(screen.getByRole("button", { name: "Clear all" }));
+
+    expect(window.location.pathname + window.location.search).toBe("/tasks");
+    expect(searchbox()).toHaveProperty("value", "");
+  });
+
+  it("never navigates to narrow the list", async () => {
+    const user = userEvent.setup();
+    renderNarrowable();
+
+    await user.type(searchbox(), "invoice");
+    await tickDue(user, "Overdue");
+    await waitFor(() => expect(window.location.search).toBe("?q=invoice&due=overdue"));
+
+    expect(routerPush).not.toHaveBeenCalled();
+    expect(routerReplace).not.toHaveBeenCalled();
+    expect(refresh).not.toHaveBeenCalled();
+  });
+
+  it("leaves the sort order out of the address", async () => {
+    const user = userEvent.setup();
+    renderNarrowable();
+
+    await user.click(screen.getByRole("button", { name: /^Sort:/ }));
+    await user.click(await screen.findByRole("menuitemradio", { name: "Title A-Z" }));
+
+    expect(window.location.search).toBe("");
+
+    // The order is a remembered preference, held for the whole file, so the
+    // later tests' order is put back.
+    await user.click(screen.getByRole("button", { name: /^Sort:/ }));
+    await user.click(await screen.findByRole("menuitemradio", { name: "Recently updated" }));
   });
 });
 
