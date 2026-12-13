@@ -80,3 +80,17 @@ export function tasksHref(filters: TaskFilters, categories: readonly CategoryDTO
   const search = params.toString();
   return search === "" ? "/tasks" : `/tasks?${search}`;
 }
+
+/** Writes the address of the task list narrowed to one category, and nothing else.
+ *
+ * @param category The category to narrow to.
+ * @returns The address, such as `/tasks?category=<id>`.
+ */
+export function categoryTasksHref(category: CategoryDTO): string {
+  const filters: TaskFilters = {
+    query: "",
+    dueBuckets: new Set(),
+    categoryIds: new Set([category.id]),
+  };
+  return tasksHref(filters, [category]);
+}
