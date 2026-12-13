@@ -466,3 +466,38 @@ describe("CategoriesView pinned bar", () => {
     expect(form.closest("[data-pin-layer]")).toBeNull();
   });
 });
+
+describe("CategoriesView task counts", () => {
+  it("links a count to the task list narrowed to that category", () => {
+    renderView(categories, { c1: 12 });
+
+    const link = screen.getByRole("link", { name: "12 tasks in Frontend" });
+    expect(link.getAttribute("href")).toBe("/tasks?category=c1");
+    // The visible text stays the count alone, inside the name a screen reader hears.
+    expect(link.textContent).toBe("12 tasks");
+  });
+
+  it("names a single task in the singular", () => {
+    renderView(categories, { c2: 1 });
+
+    expect(screen.getByRole("link", { name: "1 task in Backend" })).toBeDefined();
+  });
+
+  it("shows a count of none as plain text, not a link", () => {
+    renderView(categories, { c1: 12 });
+
+    expect(screen.queryByRole("link", { name: /in Backend$/ })).toBeNull();
+    expect(screen.getAllByText("0 tasks")).toHaveLength(3);
+  });
+
+  it("keeps the count's look, adding an underline on hover, a ring on focus and a touch target", () => {
+    renderView(categories, { c1: 12 });
+
+    const classes = screen.getByRole("link", { name: "12 tasks in Frontend" }).className;
+    expect(classes).toContain("text-text-faint");
+    expect(classes).toContain("text-[12.5px]");
+    expect(classes).toContain("hover:underline");
+    expect(classes).toContain("focus-visible:ring-2");
+    expect(classes).toContain("pointer-coarse:min-h-11");
+  });
+});

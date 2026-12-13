@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 
 import type { CategoryDTO } from "@/src/shared/lib/dtos/categories";
 import {
+  categoryTasksHref,
   taskFiltersFromParams,
   tasksHref,
   type TaskFilters,
@@ -78,6 +79,18 @@ describe("tasksHref", () => {
     const href = tasksHref(filters({ query: "a&b=c #1" }), CATEGORIES);
 
     expect(read(href.split("?")[1]).query).toBe("a&b=c #1");
+  });
+});
+
+describe("categoryTasksHref", () => {
+  it("writes the task list narrowed to the one category and nothing else", () => {
+    expect(categoryTasksHref(category("cwork"))).toBe("/tasks?category=cwork");
+  });
+
+  it("reads back as that category alone", () => {
+    const href = categoryTasksHref(category("cwork"));
+
+    expect(read(href.split("?")[1])).toEqual(filters({ categoryIds: new Set(["cwork"]) }));
   });
 });
 
