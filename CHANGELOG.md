@@ -30,6 +30,8 @@ Internal refactors that change nothing observable are not listed.
 - **The task list's search and filters are kept in the page's address.** A reload, the back button, and a bookmarked or shared link bring back the same narrowed list, such as your overdue Work tasks.
   Back undoes the last filter you ticked or cleared, and steps past a search rather than back through it a word at a time.
   Opening the task list from its tab still shows every task
+- **Each category's task count on the Categories page links to its tasks.** Selecting a count such as "12 tasks" opens the task list filtered to that category, closed tasks included, with its chip in the row of filters on.
+  A category with no tasks still shows "0 tasks" as plain text
 
 ### Changed
 

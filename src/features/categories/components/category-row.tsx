@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import Link from "next/link";
 import { Pencil, Trash2 } from "lucide-react";
 
 import { CategoryChip } from "@/src/shared/components/category-chip";
@@ -17,10 +18,20 @@ import {
 import { Button } from "@/src/shared/components/ui/button";
 import { useServerAction } from "@/src/shared/hooks/use-server-action";
 import type { CategoryDTO } from "@/src/shared/lib/dtos/categories";
+import { cn } from "@/src/shared/lib/utils";
 
 import { deleteCategoryAction } from "@/src/features/categories/actions";
+import { categoryTasksHref } from "@/src/features/tasks/lib/task-links";
 
-/** One row of the category list: chip, task count, and the edit/delete controls. */
+/** How the task count is drawn, as plain text or as a link. */
+const COUNT_CLASS = "text-text-faint shrink-0 text-[12.5px] whitespace-nowrap";
+
+/** One row of the category list: chip, task count, and the edit/delete controls.
+ *
+ * The count links to the task list narrowed to the category, closed tasks
+ * included, as the count is. A count of none is plain text, since the list it
+ * would open is empty.
+ */
 export function CategoryRow({
   category,
   taskCount,
@@ -44,6 +55,7 @@ export function CategoryRow({
   const runAction = useServerAction();
   const [confirming, setConfirming] = useState(false);
   const [pending, startTransition] = useTransition();
+  const count = `${taskCount} ${taskCount === 1 ? "task" : "tasks"}`;
 
   // `deleteCategoryAction` takes a bare id — it isn't driven by useActionState,
   // so it's called directly inside a transition to get a pending flag.
@@ -69,9 +81,23 @@ export function CategoryRow({
         className="min-w-0"
       />
       <span className="flex-1" />
-      <span className="text-text-faint shrink-0 text-[12.5px] whitespace-nowrap">
-        {taskCount} {taskCount === 1 ? "task" : "tasks"}
-      </span>
+      {taskCount === 0 ? (
+        <span className={COUNT_CLASS}>{count}</span>
+      ) : (
+        // Named with the category too, since a list of "12 tasks" links would
+        // not say which is which. On a touch screen it grows to a 44px target,
+        // which the row's own 44px buttons already leave room for.
+        <Link
+          href={categoryTasksHref(category)}
+          aria-label={`${count} in ${category.name}`}
+          className={cn(
+            COUNT_CLASS,
+            "focus-visible:ring-ring/50 rounded underline-offset-2 outline-none hover:underline focus-visible:ring-2 pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center"
+          )}
+        >
+          {count}
+        </Link>
+      )}
 
       <div className="flex gap-0.5">
         <Button
@@ -101,7 +127,7 @@ export function CategoryRow({
             <AlertDialogDescription>
               {taskCount === 0
                 ? "No tasks use this category."
-                : `${taskCount} ${taskCount === 1 ? "task" : "tasks"} won't be deleted - they'll just become uncategorised.`}{" "}
+                : `${count} won't be deleted - they'll just become uncategorised.`}{" "}
               This can&apos;t be undone.
             </AlertDialogDescription>
           </AlertDialogHeader>
