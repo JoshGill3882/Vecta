@@ -27,6 +27,9 @@ Internal refactors that change nothing observable are not listed.
 - **The Closed section shows 20 tasks at a time.** Once opened, it shows the first 20 in the order you have chosen, with a line such as "Showing 20 of 85" and a **Show 20 more** button below them; the last press names exactly how many are left, such as **Show 5 more**.
   Once you reach the bottom, scrolling on with the mouse wheel or trackpad, or swiping up on a phone, shows the next set by itself.
   A search or filter still looks through every closed task, and the section's count is still the total
+- **The task list's search and filters are kept in the page's address.** A reload, the back button, and a bookmarked or shared link bring back the same narrowed list, such as your overdue Work tasks.
+  Back undoes the last filter you ticked or cleared, and steps past a search rather than back through it a word at a time.
+  Opening the task list from its tab still shows every task
 
 ### Changed
 

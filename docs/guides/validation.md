@@ -1,6 +1,6 @@
 # Input validation
 
-All task and category input, every log entry, the log's retention, and the Logs page's query string are validated with [Zod](https://zod.dev/) schemas at the server boundary.
+All task and category input, every log entry, the log's retention, and the query strings of the Logs page and the task list are validated with [Zod](https://zod.dev/) schemas at the server boundary.
 A schema is the single source of truth for both **run-time validation** and the **TypeScript type** of an input — `z.infer` derives the type from the schema, so the two can never drift apart.
 
 **Key files:**
@@ -9,6 +9,7 @@ A schema is the single source of truth for both **run-time validation** and the 
 - `src/shared/lib/schemas/categories.ts` — `categoryCreateSchema`, `categoryUpdateSchema`
 - `src/shared/lib/schemas/logs.ts` — `logWriteSchema`, `logFiltersSchema` and `logPurgeSchema`, with the `LOG_KINDS`, `LOG_LEVELS`, `LOG_SOURCES` and `LOG_RANGES` lists, `LOG_PAGE_SIZE`, `LOG_SEARCH_MAX`, and `isFiltered`
 - `src/shared/lib/schemas/settings.ts` — `logRetentionDaysSchema`, with the `LOG_RETENTION_DAYS` list and `DEFAULT_LOG_RETENTION_DAYS`
+- `src/features/tasks/lib/task-links.ts` — `taskFiltersFromParams`, which reads the task list's query string through a schema of its own, beside `tasksHref`, which writes it
 - `src/shared/lib/validation.ts` — the shared `validate()` helper + `ValidationResult` type
 
 > **Zod 4.** Some APIs differ from older tutorials:
@@ -119,6 +120,13 @@ An unknown level, source or range then clears that filter, as does a search that
 The page calls `parse` rather than `validate()`, since there is no error to report.
 Writing an address from the filters is the other direction, done by `logsHref` in `src/features/logs/lib/log-links.ts`, and its tests read every address it writes back through this schema.
 
+The task list's query string is read the same way, by `taskFiltersFromParams`, and never refused either.
+Its schema lives beside the task list rather than in `src/shared/lib/schemas/`, since only the task list reads it and no server code checks it: the list is narrowed in the browser.
+It reads every parameter as a list with `getAll`, so a search given once is its value and one given twice is no search.
+An unknown due-date option is dropped on its own, leaving the others ticked, where the Logs page clears the whole filter, because one stale option in a saved link should not undo the rest.
+Category ids are kept whatever they are and pruned by the list against the categories that exist, the same check that covers a category deleted while selected.
+Its tests read every address `tasksHref` writes back through it.
+
 `logRetentionDaysSchema` has both audiences and one more.
 `setLogRetentionAction` validates the card's choice with `validate()` and refuses anything else as `Invalid input`; `setLogRetention` parses it again at the service.
 The third is the database: `toSettingsDTO` reads the stored value through `safeParse`, and a value that is not one of the choices reads as the default, so a row edited by hand cannot stop the Logs page from showing.
@@ -140,6 +148,7 @@ The schemas and helper are unit-tested with Vitest:
 - `test/shared/lib/schemas/logs.test.ts` — the same pattern for `logWriteSchema`:
   every kind and level, the order of the levels, the event-name shape, and `detail` as an object only.
   `logFiltersSchema` has its own cases: a parameter left out, given once or repeated, and each way a value can be wrong.
+- `test/features/tasks/task-links.test.ts` — `taskFiltersFromParams` and `tasksHref` together: what is written, read back, and each value dropped.
 - `test/shared/lib/schemas/settings.test.ts` — every retention choice accepted, and the near-misses refused: other numbers, fractions, and the choices as text.
 - `test/shared/lib/validation.test.ts` — the `validate()` contract:
   typed data on success, field-keyed errors on failure, absent keys for valid fields, and `formErrors` for cross-field `.refine()` issues.
