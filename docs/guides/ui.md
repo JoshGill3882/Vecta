@@ -370,6 +370,8 @@ The search, the due-date options and the selected categories live in the address
   It repeats a parameter for each value, writes the search first, then the due-date options and the categories in the menus' order with Uncategorised last as `none`, and leaves out a filter that is off.
   The same narrowing therefore always makes the same address, and an un-narrowed list is plain `/tasks`.
   Nothing is written when the address already says the same, so an equivalent address someone typed by hand is left as it is.
+- **Other pages link into the task list through the same module**, so a link they write is the address the filters themselves would write.
+  The Categories page's task counts use `categoryTasksHref`, which narrows to one category and nothing else; see [Searching and sorting the Categories page](#searching-and-sorting-the-categories-page).
 - **An address is read, never trusted.**
   `taskFiltersFromParams` drops what it does not recognise rather than failing: an unknown due-date option, any other parameter, and a search that is blank or given twice.
   A category id is kept and then pruned against the categories that exist, as a category deleted while selected is, so a stale link never narrows the list to nothing.
@@ -440,6 +442,11 @@ Unlike the task list's, nothing of the search reaches the URL or the server, and
   The editor asks for the fresh list and closes in the same effect, so the list it re-sorts never has a form open in it.
 - **Below 720px the Sort button shows only its icon**, a square the height of the search box, so the two keep to one row as the other pages' phone toolbars do, with no sheet for a single control.
   The order's name is hidden with CSS there, and the button's `aria-label` still names it.
+- **Each row's task count links to the task list narrowed to that category** (`category-row.tsx`), through `categoryTasksHref` in the task list's `task-links.ts`; see [The task list's address](#the-task-lists-address).
+  The list it opens includes closed tasks, as the count does, since any filter opens the Closed section.
+  A count of none is plain text, as the list it would open is empty.
+  The link is named with the category, such as "12 tasks in Work", because a page of "12 tasks" links would not say which is which; its visible text stays the count, inside that name, so a speech user can still say what they see.
+  It keeps the count's look, adding an underline on hover and a focus ring, and grows to a 44px target on a touch screen, which the row's own 44px buttons already leave room for.
 
 ## The Logs page
 
