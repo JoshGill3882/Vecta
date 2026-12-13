@@ -13,12 +13,7 @@ There are no dates — [see below](#why-there-are-no-dates).
 ## Next
 
 Scheduled: each item here has a milestone and issues.
-They are tracked in the [v1.4](https://github.com/JoshGill3882/Vecta/milestone/12) milestone.
-
-- **Getting around a long list.** On a long list, changing a filter, adding a task or exporting the log means scrolling back to the top first.
-  The Task list, the Logs page and the Categories page keep their heading, main buttons and filters pinned below the top bar as the list scrolls, with the list's own section and day headings pinned beneath them, and a Back to top button appears once a page is scrolled more than a screen down.
-  The Categories page, the only one without a search, gains one, with a Sort menu ordering it by name or by how many tasks each category has.
-  Split across [#242](https://github.com/JoshGill3882/Vecta/issues/242), [#243](https://github.com/JoshGill3882/Vecta/issues/243), [#244](https://github.com/JoshGill3882/Vecta/issues/244) and [#245](https://github.com/JoshGill3882/Vecta/issues/245), in v1.4.
+Nothing is scheduled yet; the next release will be chosen from **Later**.
 
 ## Later
 
