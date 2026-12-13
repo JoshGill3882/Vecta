@@ -9,6 +9,10 @@ Internal refactors that change nothing observable are not listed.
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-13
+
+Getting around a long list: headings and toolbars that stay in view, a Back to top button, search and sort on the Categories page, the Closed section a set at a time, and the task list's search and filters kept in its address.
+
 ### Added
 
 - **Search the Categories page by name.** Once there is a category, a search box below the heading narrows the list as you type, ignoring case, and marks what it matched in each name.
@@ -240,7 +244,8 @@ Either keep the old directory name, or pass `-p task-management-solution` to `do
 - Login attempts are rate-limited, and the password comparison is timing-safe
 - The post-login redirect only accepts same-origin absolute paths
 
-[unreleased]: https://github.com/JoshGill3882/Vecta/compare/v1.3.0...main
+[unreleased]: https://github.com/JoshGill3882/Vecta/compare/v1.4.0...main
+[1.4.0]: https://github.com/JoshGill3882/Vecta/compare/v1.3.0...v1.4.0
 [1.3.0]: https://github.com/JoshGill3882/Vecta/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/JoshGill3882/Vecta/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/JoshGill3882/Vecta/compare/v1.0.0...v1.1.0
