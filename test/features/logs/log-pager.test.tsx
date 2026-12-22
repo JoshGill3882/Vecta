@@ -29,6 +29,28 @@ function logPage(page: number, change: Partial<LogPage> = {}): LogPage {
   };
 }
 
+/** A page of a log of 250 matching entries, which fills 5 pages: few enough that every number shows and there are no skip arrows.
+ *
+ * @param page Which page it is.
+ * @returns The page.
+ */
+function shortLogPage(page: number): LogPage {
+  return logPage(page, { pageCount: 5, matching: 250 });
+}
+
+/** The names of the page-number links, in the order the document holds them.
+ *
+ * Both rows of numbers are in the document, and CSS shows one: the desktop's
+ * first, then the phone's.
+ *
+ * @returns Names such as `Page 3`.
+ */
+function pageLinkNames(): string[] {
+  return screen
+    .queryAllByRole("link", { name: /^Page \d+$/ })
+    .map((link) => link.getAttribute("aria-label") ?? "");
+}
+
 describe("LogPager", () => {
   it("draws nothing while the matching entries fit on one page", () => {
     const { container } = render(
@@ -50,59 +72,189 @@ describe("LogPager", () => {
     expect(screen.getByText("51-100 of 1,204")).toBeDefined();
   });
 
-  it("links to the pages either side", () => {
-    render(<LogPager page={logPage(3)} filters={NO_FILTERS} />);
+  describe("Newer and Older", () => {
+    it("link to the pages either side", () => {
+      render(<LogPager page={logPage(3)} filters={NO_FILTERS} />);
 
-    expect(screen.getByRole("link", { name: "Newer" }).getAttribute("href")).toBe("/logs?page=2");
-    expect(screen.getByRole("link", { name: "Older" }).getAttribute("href")).toBe("/logs?page=4");
+      expect(screen.getByRole("link", { name: "Newer" }).getAttribute("href")).toBe("/logs?page=2");
+      expect(screen.getByRole("link", { name: "Older" }).getAttribute("href")).toBe("/logs?page=4");
+    });
+
+    it("show only an arrow, with the name in a tooltip as well", () => {
+      render(<LogPager page={logPage(3)} filters={NO_FILTERS} />);
+
+      const newer = screen.getByRole("link", { name: "Newer" });
+      expect(newer.textContent).toBe("");
+      expect(newer.getAttribute("title")).toBe("Newer");
+      expect(screen.getByRole("link", { name: "Older" }).getAttribute("title")).toBe("Older");
+    });
+
+    it("link to the plain address for the first page", () => {
+      render(<LogPager page={logPage(2)} filters={NO_FILTERS} />);
+
+      expect(screen.getByRole("link", { name: "Newer" }).getAttribute("href")).toBe("/logs");
+    });
+
+    it("keep the filters", () => {
+      render(
+        <LogPager
+          page={logPage(2)}
+          filters={{ q: "", level: ["warn", "error"], source: ["auth"], range: null, page: 2 }}
+        />
+      );
+
+      expect(screen.getByRole("link", { name: "Newer" }).getAttribute("href")).toBe(
+        "/logs?level=warn&level=error&source=auth"
+      );
+      expect(screen.getByRole("link", { name: "Older" }).getAttribute("href")).toBe(
+        "/logs?level=warn&level=error&source=auth&page=3"
+      );
+    });
+
+    // The server shows the last page for one past it, so the links are counted
+    // from the page shown, not the one the URL asked for.
+    it("count from the page shown, not the page asked for", () => {
+      render(<LogPager page={logPage(25)} filters={{ ...NO_FILTERS, page: 90 }} />);
+
+      expect(screen.getByRole("link", { name: "Newer" }).getAttribute("href")).toBe(
+        "/logs?page=24"
+      );
+      expect(screen.getByText("1,201-1,204 of 1,204")).toBeDefined();
+    });
+
+    it("dim Newer on the first page, still offering Older", () => {
+      render(<LogPager page={logPage(1)} filters={NO_FILTERS} />);
+
+      const newer = screen.getByRole("button", { name: "Newer" });
+      expect(newer.hasAttribute("disabled")).toBe(true);
+      expect(screen.queryByRole("link", { name: "Newer" })).toBeNull();
+      expect(screen.getByRole("link", { name: "Older" })).toBeDefined();
+    });
+
+    it("dim Older on the last page, still offering Newer", () => {
+      render(<LogPager page={logPage(25)} filters={NO_FILTERS} />);
+
+      const older = screen.getByRole("button", { name: "Older" });
+      expect(older.hasAttribute("disabled")).toBe(true);
+      expect(screen.queryByRole("link", { name: "Older" })).toBeNull();
+      expect(screen.getByRole("link", { name: "Newer" })).toBeDefined();
+    });
   });
 
-  it("links to the plain address for the first page", () => {
-    render(<LogPager page={logPage(2)} filters={NO_FILTERS} />);
+  describe("the page numbers", () => {
+    it("show every page in both rows while they all fit", () => {
+      render(<LogPager page={shortLogPage(3)} filters={NO_FILTERS} />);
 
-    expect(screen.getByRole("link", { name: "Newer" }).getAttribute("href")).toBe("/logs");
+      // Desktop row, then the phone's: every page but the current one is a link.
+      expect(pageLinkNames()).toEqual([
+        "Page 1",
+        "Page 2",
+        "Page 4",
+        "Page 5",
+        "Page 1",
+        "Page 2",
+        "Page 4",
+        "Page 5",
+      ]);
+    });
+
+    it("link to each page's address, the first page's being the plain one", () => {
+      render(<LogPager page={shortLogPage(3)} filters={NO_FILTERS} />);
+
+      const [first] = screen.getAllByRole("link", { name: "Page 1" });
+      const [fifth] = screen.getAllByRole("link", { name: "Page 5" });
+      expect(first.getAttribute("href")).toBe("/logs");
+      expect(fifth.getAttribute("href")).toBe("/logs?page=5");
+    });
+
+    it("keep the filters", () => {
+      render(
+        <LogPager page={shortLogPage(3)} filters={{ ...NO_FILTERS, source: ["auth"], page: 3 }} />
+      );
+
+      const [fifth] = screen.getAllByRole("link", { name: "Page 5" });
+      expect(fifth.getAttribute("href")).toBe("/logs?source=auth&page=5");
+    });
+
+    it("mark the current page, which is not a link, and name it as a page", () => {
+      const { container } = render(<LogPager page={shortLogPage(3)} filters={NO_FILTERS} />);
+
+      expect(screen.queryByRole("link", { name: "Page 3" })).toBeNull();
+      const current = [...container.querySelectorAll('[aria-current="page"]')];
+      expect(current.map((cell) => cell.textContent)).toEqual(["Page 3", "Page 3"]);
+      expect(current.every((cell) => cell.tagName === "SPAN")).toBe(true);
+    });
+
+    it("show 7 slots on the desktop, with gaps hidden from screen readers", () => {
+      const { container } = render(<LogPager page={logPage(12)} filters={NO_FILTERS} />);
+
+      // The phone's row holds only "12 of 25" here, so these are the desktop's.
+      expect(pageLinkNames()).toEqual(["Page 1", "Page 11", "Page 13", "Page 25"]);
+      const gaps = [...container.querySelectorAll('[aria-hidden="true"]')].filter(
+        (el) => el.textContent === "…"
+      );
+      expect(gaps).toHaveLength(2);
+    });
+
+    it("give way on a phone to where the page is, once the skip arrows are in", () => {
+      const { container } = render(<LogPager page={logPage(12)} filters={NO_FILTERS} />);
+
+      const current = [...container.querySelectorAll('[aria-current="page"]')];
+      expect(current.map((cell) => cell.textContent)).toEqual(["Page 12", "Page 12 of 25"]);
+    });
   });
 
-  it("keeps the filters on both links", () => {
-    render(
-      <LogPager
-        page={logPage(2)}
-        filters={{ q: "", level: ["warn", "error"], source: ["auth"], range: null, page: 2 }}
-      />
-    );
+  describe("the skip arrows", () => {
+    it("are missing while every number can show", () => {
+      render(<LogPager page={logPage(3, { pageCount: 7, matching: 350 })} filters={NO_FILTERS} />);
 
-    expect(screen.getByRole("link", { name: "Newer" }).getAttribute("href")).toBe(
-      "/logs?level=warn&level=error&source=auth"
-    );
-    expect(screen.getByRole("link", { name: "Older" }).getAttribute("href")).toBe(
-      "/logs?level=warn&level=error&source=auth&page=3"
-    );
-  });
+      expect(screen.queryByRole("link", { name: /pages (newer|older)|First page|Last page/ })).toBe(
+        null
+      );
+      expect(screen.queryByRole("button", { name: /First page|Last page/ })).toBeNull();
+    });
 
-  // The server shows the last page for one past it, so the links are counted
-  // from the page shown, not the one the URL asked for.
-  it("counts from the page shown, not the page asked for", () => {
-    render(<LogPager page={logPage(25)} filters={{ ...NO_FILTERS, page: 90 }} />);
+    it("go 5 pages either way in the middle of the log", () => {
+      render(<LogPager page={logPage(12)} filters={NO_FILTERS} />);
 
-    expect(screen.getByRole("link", { name: "Newer" }).getAttribute("href")).toBe("/logs?page=24");
-    expect(screen.getByText("1,201-1,204 of 1,204")).toBeDefined();
-  });
+      const back = screen.getByRole("link", { name: "5 pages newer" });
+      const forward = screen.getByRole("link", { name: "5 pages older" });
+      expect(back.getAttribute("href")).toBe("/logs?page=7");
+      expect(forward.getAttribute("href")).toBe("/logs?page=17");
+      expect(back.getAttribute("title")).toBe("5 pages newer");
+      expect(forward.getAttribute("title")).toBe("5 pages older");
+    });
 
-  it("dims Newer on the first page, still offering Older", () => {
-    render(<LogPager page={logPage(1)} filters={NO_FILTERS} />);
+    it("go to the first and last pages when fewer than 5 remain", () => {
+      render(<LogPager page={logPage(3, { pageCount: 10, matching: 500 })} filters={NO_FILTERS} />);
 
-    const newer = screen.getByRole("button", { name: "Newer" });
-    expect(newer.hasAttribute("disabled")).toBe(true);
-    expect(screen.queryByRole("link", { name: "Newer" })).toBeNull();
-    expect(screen.getByRole("link", { name: "Older" })).toBeDefined();
-  });
+      expect(screen.getByRole("link", { name: "First page" }).getAttribute("href")).toBe("/logs");
+      expect(screen.getByRole("link", { name: "5 pages older" }).getAttribute("href")).toBe(
+        "/logs?page=8"
+      );
+    });
 
-  it("dims Older on the last page, still offering Newer", () => {
-    render(<LogPager page={logPage(25)} filters={NO_FILTERS} />);
+    it("are dimmed only on the end they lead to", () => {
+      const { unmount } = render(<LogPager page={logPage(1)} filters={NO_FILTERS} />);
+      expect(screen.getByRole("button", { name: "First page" }).hasAttribute("disabled")).toBe(
+        true
+      );
+      expect(screen.getByRole("link", { name: "5 pages older" })).toBeDefined();
+      unmount();
 
-    const older = screen.getByRole("button", { name: "Older" });
-    expect(older.hasAttribute("disabled")).toBe(true);
-    expect(screen.queryByRole("link", { name: "Older" })).toBeNull();
-    expect(screen.getByRole("link", { name: "Newer" })).toBeDefined();
+      render(<LogPager page={logPage(25)} filters={NO_FILTERS} />);
+      expect(screen.getByRole("button", { name: "Last page" }).hasAttribute("disabled")).toBe(true);
+      expect(screen.getByRole("link", { name: "5 pages newer" })).toBeDefined();
+    });
+
+    it("sit at the ends of the strip, around Newer and Older", () => {
+      render(<LogPager page={logPage(12)} filters={NO_FILTERS} />);
+
+      const names = screen
+        .getAllByRole("link")
+        .map((link) => link.getAttribute("aria-label"))
+        .filter((name) => !/^Page /.test(name ?? ""));
+      expect(names).toEqual(["5 pages newer", "Newer", "Older", "5 pages older"]);
+    });
   });
 });
