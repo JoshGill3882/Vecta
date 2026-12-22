@@ -15,6 +15,8 @@ import {
   type PageSlot,
 } from "@/src/features/logs/lib/page-numbers";
 
+import { PagerNav } from "./pager-nav";
+
 /** What every cell in the strip shares: centred content, and a focus ring drawn inside it so the strip's rounded corners can't clip it. */
 const CELL =
   "text-foreground inline-flex items-center justify-center outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset";
@@ -56,7 +58,7 @@ function Arrow({
     );
   }
   return (
-    <Link href={href} aria-label={label} title={label} className={classes}>
+    <Link href={href} scroll={false} aria-label={label} title={label} className={classes}>
       {children}
     </Link>
   );
@@ -66,7 +68,8 @@ function Arrow({
  *
  * The current page is the filled cell, marked as the current page and not a
  * link. Its "Page" is read but not shown, so a screen reader hears "Page 4,
- * current page" where the eye sees "4".
+ * current page" where the eye sees "4". It can take focus from script but
+ * isn't a Tab stop, so the pager can hand it focus after a page change.
  */
 function PageNumbers({
   slots,
@@ -90,6 +93,7 @@ function PageNumbers({
         <span
           key={slot}
           aria-current="page"
+          tabIndex={-1}
           className={cn(CELL, NUMBER, "bg-primary-strong text-primary-foreground")}
         >
           <span className="sr-only">Page </span>
@@ -101,6 +105,7 @@ function PageNumbers({
       <Link
         key={slot}
         href={logsHref({ ...filters, page: slot })}
+        scroll={false}
         aria-label={`Page ${slot}`}
         className={cn(CELL, PRESSABLE, NUMBER)}
       >
@@ -125,8 +130,9 @@ function PageNumbers({
  * one, so the server needn't know the screen's width.
  *
  * Every link keeps the filters, so paging works with the back button and a
- * page can be shared like the filters can. Shown only once the matching
- * entries fill more than one page.
+ * page can be shared like the filters can. The links leave the window's
+ * scroll alone, as `PagerNav` keeps the pager in place instead. Shown only
+ * once the matching entries fill more than one page.
  */
 export function LogPager({ page, filters }: { page: LogPage; filters: LogFilters }) {
   if (page.pageCount <= 1) return null;
@@ -139,8 +145,8 @@ export function LogPager({ page, filters }: { page: LogPage; filters: LogFilters
   const hrefTo = (target: number) => logsHref({ ...filters, page: target });
 
   return (
-    <nav
-      aria-label="Log pages"
+    <PagerNav
+      page={current}
       className="text-text-3 mt-3.5 flex flex-col items-center gap-2.5 text-[13.5px] min-[720px]:flex-row min-[720px]:justify-between"
     >
       <p className="tabular-nums">{pageRange(current, page.matching)}</p>
@@ -164,6 +170,7 @@ export function LogPager({ page, filters }: { page: LogPage; filters: LogFilters
           {skips ? (
             <span
               aria-current="page"
+              tabIndex={-1}
               className={cn(CELL, "min-w-[76px] px-2.5 font-medium whitespace-nowrap tabular-nums")}
             >
               <span className="sr-only">Page </span>
@@ -186,6 +193,6 @@ export function LogPager({ page, filters }: { page: LogPage; filters: LogFilters
           </Arrow>
         )}
       </div>
-    </nav>
+    </PagerNav>
   );
 }
