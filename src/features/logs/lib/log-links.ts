@@ -31,12 +31,19 @@ function filterParams(filters: LogNarrowing): URLSearchParams {
  * that is off and the first page are left out, so an unfiltered log is plain
  * `/logs`.
  *
+ * The moment the page is read up to is written only when it is passed on its
+ * own, never taken from the filters, so a filter change, which spreads the
+ * page's filters into a new address, starts a fresh view by default. Only the
+ * pager passes it, to keep the view's pages lined up.
+ *
  * @param filters The filters to show, and optionally which page.
+ * @param at The moment to read the page up to, as an ISO 8601 timestamp. Omitted, the page is read up to whenever it loads.
  * @returns The address, such as `/logs?q=milk&level=warn&source=auth`.
  */
-export function logsHref(filters: LogNarrowing & { page?: number }): string {
+export function logsHref(filters: LogNarrowing & { page?: number }, at?: string): string {
   const params = filterParams(filters);
   if (filters.page !== undefined && filters.page > 1) params.set("page", String(filters.page));
+  if (at !== undefined) params.set("at", at);
 
   const query = params.toString();
   return query === "" ? "/logs" : `/logs?${query}`;

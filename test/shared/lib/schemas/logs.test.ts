@@ -232,6 +232,38 @@ describe("logFiltersSchema", () => {
       page: 1,
     });
   });
+
+  describe("the moment the page is read up to", () => {
+    it("is left out when the address doesn't give one", () => {
+      expect(logFiltersSchema.parse({}).at).toBeUndefined();
+    });
+
+    it("reads a timestamp as that moment", () => {
+      expect(logFiltersSchema.parse({ at: "2026-12-22T14:05:00.000Z" }).at).toEqual(
+        new Date("2026-12-22T14:05:00.000Z")
+      );
+    });
+
+    it("reads a timestamp given as a list of one as that one", () => {
+      expect(logFiltersSchema.parse({ at: ["2026-12-22T14:05:00.000Z"] }).at).toEqual(
+        new Date("2026-12-22T14:05:00.000Z")
+      );
+    });
+
+    it.each([
+      ["a date with no time", "2026-12-22"],
+      ["a timestamp with no zone", "2026-12-22T14:05:00"],
+      ["a number", "1798034700000"],
+      ["text", "yesterday"],
+      ["an empty value", ""],
+      ["a repeated moment", ["2026-12-22T14:05:00.000Z", "2026-12-22T15:05:00.000Z"]],
+    ])("drops %s, keeping the other filters, rather than refusing", (_, at) => {
+      const filters = logFiltersSchema.parse({ at, level: "warn", page: "3" });
+
+      expect(filters.at).toBeUndefined();
+      expect(filters).toMatchObject({ level: ["warn"], page: 3 });
+    });
+  });
 });
 
 describe("logFiltersFromParams", () => {

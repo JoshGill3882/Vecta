@@ -295,6 +295,46 @@ describe("NewEntriesNotice", () => {
     expect(refresh).not.toHaveBeenCalled();
   });
 
+  // Reloading an address that names its moment would read up to that moment
+  // again, so the new entries would still be left out.
+  it("opens the filters' own address when Show is pressed on a first page held to a moment", async () => {
+    fetchMock.mockResolvedValue(counted(2));
+    const filters: LogFilters = {
+      ...NO_FILTERS,
+      level: ["warn"],
+      page: 1,
+      at: new Date(READ_AT),
+    };
+    render(<NewEntriesNotice filters={filters} readAt={READ_AT} page={1} />);
+    await wait(CHECK_INTERVAL);
+
+    fireEvent.click(screen.getByRole("button", { name: "Show" }));
+
+    expect(push).toHaveBeenCalledWith("/logs?level=warn");
+    expect(refresh).not.toHaveBeenCalled();
+  });
+
+  it("leaves the moment out when Show is pressed on a later page held to one", async () => {
+    fetchMock.mockResolvedValue(counted(2));
+    const filters: LogFilters = { ...NO_FILTERS, page: 3, at: new Date(READ_AT) };
+    render(<NewEntriesNotice filters={filters} readAt={READ_AT} page={3} />);
+    await wait(CHECK_INTERVAL);
+
+    fireEvent.click(screen.getByRole("button", { name: "Show" }));
+
+    expect(push).toHaveBeenCalledWith("/logs");
+  });
+
+  it("counts from the moment a held page was read up to, so it carries on across pages", async () => {
+    fetchMock.mockResolvedValue(counted(3));
+    const filters: LogFilters = { ...NO_FILTERS, page: 2, at: new Date(READ_AT) };
+    render(<NewEntriesNotice filters={filters} readAt={READ_AT} page={2} />);
+    await wait(CHECK_INTERVAL);
+
+    expect(asked()).toEqual([`/api/logs/new?readAt=${encodeURIComponent(READ_AT)}`]);
+    expect(screen.getByRole("status").textContent).toBe("3 new entriesShow");
+  });
+
   it("goes once the page has been read again, and counts from the new moment", async () => {
     fetchMock.mockResolvedValue(counted(2));
     const { rerender } = render(

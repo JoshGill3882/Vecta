@@ -140,11 +140,16 @@ export function NewEntriesNotice({
     document.querySelector<HTMLElement>(FIRST_ENTRY)?.focus();
   }, [readAt]);
 
-  /** Loads the first page of the same filters, with the new entries in it. */
+  /** Loads the first page of the same filters afresh, with the new entries in it.
+   *
+   * Reloading an address that names the moment it is read up to would read up
+   * to that moment again and show nothing new, so a page held to one goes to
+   * its filters' own address, which reads up to now.
+   */
   function show() {
     showing.current = true;
     startTransition(() => {
-      if (page === 1) router.refresh();
+      if (page === 1 && filters.at === undefined) router.refresh();
       else router.push(logsHref({ ...filters, page: 1 }));
     });
   }

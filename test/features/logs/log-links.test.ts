@@ -93,6 +93,37 @@ describe("logsHref", () => {
   ] as LogFilters[][])("reads back as the same filters: %j", (filters) => {
     expect(readBack(logsHref(filters))).toEqual(filters);
   });
+
+  describe("the moment the page is read up to", () => {
+    const at = "2026-12-22T14:05:00.000Z";
+
+    it("is written last, after the page", () => {
+      expect(logsHref({ ...narrowing({ level: ["warn"] }), page: 2 }, at)).toBe(
+        "/logs?level=warn&page=2&at=2026-12-22T14%3A05%3A00.000Z"
+      );
+    });
+
+    it("is written on the first page too, which is otherwise left out", () => {
+      expect(logsHref({ ...NO_FILTERS, page: 1 }, at)).toBe(
+        "/logs?at=2026-12-22T14%3A05%3A00.000Z"
+      );
+    });
+
+    it("is never taken from the filters, so a filter change starts afresh", () => {
+      const filters = readBack(logsHref({ ...NO_FILTERS, page: 2 }, at));
+
+      expect(filters.at).toEqual(new Date(at));
+      expect(logsHref({ ...filters, level: ["error"], page: 1 })).toBe("/logs?level=error");
+    });
+
+    it("reads back as the same moment", () => {
+      expect(readBack(logsHref({ ...narrowing({ q: "milk" }), page: 3 }, at))).toEqual({
+        ...narrowing({ q: "milk" }),
+        page: 3,
+        at: new Date(at),
+      });
+    });
+  });
 });
 
 describe("logExportHref", () => {

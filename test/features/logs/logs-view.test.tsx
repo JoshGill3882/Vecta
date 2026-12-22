@@ -9,10 +9,12 @@ import { CHECK_INTERVAL } from "@/src/features/logs/components/new-entries-notic
 import type { LogEntryDTO } from "@/src/shared/lib/dtos/logs";
 import { resize } from "@/test/support/observers";
 
-// The filter bar navigates with the router, and there is no Next router in a
-// test. The bar's own behaviour is covered in log-filter-bar.test.tsx.
+// The filter bar navigates with the router, and the Retention card and Purge
+// read the address, neither of which exists in a test. Their own behaviour is
+// covered in their own tests.
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(),
 }));
 
 // The Retention card's controls call these; they reach the database, and the

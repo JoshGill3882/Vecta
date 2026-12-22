@@ -205,6 +205,20 @@ async function readPage(where: LogWhereInput, skip: number): Promise<LogEntryDTO
   return rows.map(toLogEntryDTO);
 }
 
+/** The moment a Logs page is read up to: the one its address names, or now.
+ *
+ * A moment later than now is read as now, so an address can hold a page back
+ * to what had already been written, but never make it wait on entries yet to
+ * come.
+ *
+ * @param at The moment from the page's address, if it gives one.
+ * @returns The moment to read up to.
+ */
+function readMoment(at: Date | undefined): Date {
+  const now = new Date();
+  return at !== undefined && at < now ? at : now;
+}
+
 /** Lists one page of the entries the Logs page's filters match, newest first.
  *
  * The counts come first, so a page past the last can show the last instead of
@@ -215,17 +229,20 @@ async function readPage(where: LogWhereInput, skip: number): Promise<LogEntryDTO
  * With one, every entry the other filters match is read and searched, and the
  * page is cut from what holds the text.
  *
- * Every read stops at one moment, taken first and returned as `readAt`. The
+ * Every read stops at one moment, settled first and returned as `readAt`. The
  * reads run side by side, so an entry written while they do would otherwise
  * be in some of them and not others; this way the page and its counts
  * describe the same entries, and anything written since is newer than all of
- * them.
+ * them. The moment is the filters' `at` when they give one, which the pager
+ * passes on from the page before, so every page of one view is cut from the
+ * same entries and none is repeated or skipped as new ones arrive; otherwise
+ * it is now.
  *
  * @param filters The page's filters and the page asked for.
  * @returns The page's entries, with the counts the page shows around them.
  */
 export async function listLogPage(filters: LogFilters): Promise<LogPage> {
-  const readAt = new Date();
+  const readAt = readMoment(filters.at);
   const where = writtenUpTo(filters, readAt);
   const upTo: LogWhereInput = { createdAt: { lte: readAt } };
   const needle = normaliseQuery(filters.q);
