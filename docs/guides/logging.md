@@ -114,7 +114,7 @@ Loading it opens the database, and `src/server/db.ts` throws as it loads when `D
 Every write shares that one load, so a database that cannot be opened is tried once, not again for every entry.
 
 `flushLogs()` waits for table writes still in progress.
-A purge calls it, so the page it refreshes shows the purge's own entry.
+A purge calls it, so the page shown after it has the purge's own entry.
 Start-up calls it before refusing to start, to give the `server.config_invalid` entry its chance to reach the table, and tests call it to wait for writes deterministically.
 
 ## Reading the entries
@@ -132,6 +132,10 @@ The range is the last 24 hours, 7 days or 30 days, as spans of hours, counted ba
 `listLogPage` takes the time before it reads anything and returns it as `readAt`, and its entries, the number matching, the total and each filter choice's count all leave out what was written after it.
 The reads run side by side, so without that an entry written meanwhile could be counted in some and not others.
 An export and a purge from the page send `readAt` back, so they act on what the page counted.
+
+The moment is now, unless the page's address names one as `at`.
+The pager's links carry the page's `readAt` that way, so every page of one view is read up to the same moment, and entries written while the reader pages through neither repeat on the next page nor shift the pages along; see [UI & frontend](./ui.md#the-logs-page).
+An `at` later than now is read as now, so an address can hold a page back to what had already been written but never make it wait on what is to come, and one that is not an ISO 8601 timestamp is ignored.
 
 ### Entries written since the page loaded
 
