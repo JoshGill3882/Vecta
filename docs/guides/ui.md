@@ -491,15 +491,31 @@ Between the filters and the list, a notice says when entries matching the filter
   Left alone, the next Tab would carry on from wherever the control was, which for the empty state is the first entry of the list it brought back.
   Both call `focusFilters()` in `log-filter-bar.tsx`, which finds the Level button and the sheet's button by a data attribute rather than an id: the menu names itself by its button's id, and an id of ours would replace it.
   Of the two, it focuses the one with a box on screen, since CSS hides the other.
-- **Paging is links.**
-  Newer and Older (`log-pager.tsx`) are `<Link>`s to the neighbouring page's address, so they behave like any other link.
-  At either end the missing one is a disabled button, since a link cannot be disabled.
+- **Paging is links, in one strip** (`log-pager.tsx`): skip back, Newer, the page numbers, Older and skip forward, as one outlined box of cells split by hairlines.
+  Every cell that leads somewhere is a `<Link>` to that page's address, so it behaves like any other link and keeps the filters.
+  At either end an arrow with nowhere to go is a disabled button, since a link cannot be disabled.
   The range and the links follow the page the server shows, which is the last for a page number past it.
+- **Which numbers show is worked out by `pageSlots`** (`src/features/logs/lib/page-numbers.ts`), a pure function, so its cases are tested by calling it.
+  A row has a fixed number of slots, 7 from 720px and 5 on a phone, with a gap counting as one, and every slot is one width, so neither the row nor the arrows move as the reader pages through.
+  A gap never stands for a single page: where it would, the row is still at its start or end.
+  From 8 pages (`SKIP_FROM`), arrows at the ends skip 5 pages, or go to the first or last page when fewer remain (`skipBack` and `skipForward`), and the phone's row gives way to the position, such as "4 of 25".
+- **Both rows of numbers are rendered, and CSS shows one**, as with the filter bar's sheet, since the server renders the pager without knowing the width.
+  A row hidden with `display: none` is out of the accessibility tree as well, so a screen reader hears only one.
+  The current page is a `<span>` marked `aria-current="page"`, with an `sr-only` "Page" in front of its number, so it is heard as "Page 4" and seen as "4"; a gap is `aria-hidden`.
+- **The pager stays where it was on screen after a page change.**
+  A new page is rarely as tall as the last, so everything below the list would move, the pager with it, and the next press would land on whatever moved under the pointer.
+  `PagerNav` (`pager-nav.tsx`), the pager's landmark and its one client part, notes the pager's position on a plain click on one of its links, and once the new page is in the document a layout effect scrolls by however far it moved, before the page is painted.
+  The links pass `scroll={false}`: Next would otherwise scroll to the top of the page whenever its top had scrolled out of view, and the two scrolls would fight.
+  A click that opens the link in another tab, such as with Ctrl or Cmd held, changes nothing here and is ignored, as is a page change with no click, such as Back.
+- **Focus moves to the current page when what was pressed has gone.**
+  A number pressed becomes the current page, which is not a link, and an arrow pressed onto its end becomes a disabled button, so React replaces the element that had focus and focus would fall back to the top of the document.
+  The current page's cell takes `tabIndex={-1}`, so a script can focus it without it becoming a Tab stop, and of the two rows' cells the one with a box on screen is focused.
+  A link pressed that is still there, such as Older in the middle of the log, keeps focus.
 - **Times and day headings are the server's.**
   The page renders on the server, so a row's time and its Today, Yesterday or date heading use the server's time zone, as the task list's due dates do.
   `LogsView` reads the clock once and hands the same moment to every heading, and Yesterday is the calendar day before rather than 24 hours back, so it holds across a clock change.
 - **A row opens with a native `<details>`** (`log-row.tsx`), so the browser opens it, closes it and announces its state with no client code.
-  The filter bar with its search box and sheet, the Retention card's two controls, the parts of the Export menu's dropdown, Purge, the new-entries notice, and the pinned stack and its layers are the page's only client components.
+  The filter bar with its search box and sheet, the Retention card's two controls, the parts of the Export menu's dropdown, Purge, the new-entries notice, the pager's landmark, and the pinned stack and its layers are the page's only client components.
 - **The level badges keep AA contrast on an open row as well as a closed one.**
   The tinted badges mix their colour into the card as an opaque ground (`log-meta.ts`), so the row's own background never shows through them.
   The ratios are pinned in `level-badge-contrast.test.ts`.

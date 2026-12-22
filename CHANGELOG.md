@@ -9,6 +9,13 @@ Internal refactors that change nothing observable are not listed.
 
 ## [Unreleased]
 
+### Changed
+
+- **Move through the Logs page by page number.** Below the list, Newer and Older are now arrows either side of the page numbers, such as 1 … 4 5 6 … 25, so any page you can see is one press away.
+  Once there are 8 pages or more, arrows at either end skip 5 pages at a time, or go to the first or last page when fewer are left.
+  On a phone the pager shows fewer numbers, or where you are, such as "4 of 25", centred below the count of entries, and every button is big enough for a finger.
+  The pager stays under your pointer as you page through, however long each page is
+
 ## [1.4.0] - 2026-12-13
 
 Getting around a long list: headings and toolbars that stay in view, a Back to top button, search and sort on the Categories page, the Closed section a set at a time, and the task list's search and filters kept in its address.

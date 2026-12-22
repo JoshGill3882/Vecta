@@ -13,15 +13,20 @@ There are no dates — [see below](#why-there-are-no-dates).
 ## Next
 
 Scheduled: each item here has a milestone and issues.
-Nothing is scheduled yet; the next release will be chosen from **Later**.
+They are tracked in the [v1.5](https://github.com/JoshGill3882/Vecta/milestone/13) milestone.
+
+- **A Settings page.** A light, dark or system theme, a 12- or 24-hour clock, and which day the week starts on in the due-date calendar, saved in Vecta itself so every device that signs in uses them.
+  On a phone, the tabs move to a bar along the bottom of the screen, with Settings beside Tasks, Categories and Logs, and Log out moves into Settings.
+  Split across [#268](https://github.com/JoshGill3882/Vecta/issues/268), [#269](https://github.com/JoshGill3882/Vecta/issues/269), [#270](https://github.com/JoshGill3882/Vecta/issues/270), [#271](https://github.com/JoshGill3882/Vecta/issues/271) and [#272](https://github.com/JoshGill3882/Vecta/issues/272), in v1.5.
+- **Page numbers on the Logs page.** Newer and Older alone take a press per page, so reaching last week in a long log means pressing Older again and again.
+  The pager gains page numbers, and arrows that skip five pages at a time.
+  [#267](https://github.com/JoshGill3882/Vecta/issues/267), in v1.5.
 
 ## Later
 
 Intended, but unscheduled.
 Roughly in order of how useful they seem, not how hard they are.
 
-- **A Settings page.** A light, dark or system theme, a 12- or 24-hour clock, and which day the week starts on in the due-date calendar.
-  On a phone, the tabs move to a bar along the bottom of the screen, with Settings beside Tasks, Categories and Logs, and Log out moves into Settings.
 - **A drag-and-drop board view**, as an alternative to the list rather than a replacement for it, chosen in Settings.
   Moving a card between columns changes its status, with a way to do the same from the keyboard.
   Large enough to be a release of its own rather than part of another.
