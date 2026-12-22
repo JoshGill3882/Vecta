@@ -70,15 +70,16 @@ function Arrow({
  * link. Its "Page" is read but not shown, so a screen reader hears "Page 4,
  * current page" where the eye sees "4". It can take focus from script but
  * isn't a Tab stop, so the pager can hand it focus after a page change.
+ * `hrefTo` writes each other page's address.
  */
 function PageNumbers({
   slots,
   current,
-  filters,
+  hrefTo,
 }: {
   slots: PageSlot[];
   current: number;
-  filters: LogFilters;
+  hrefTo: (page: number) => string;
 }) {
   return slots.map((slot) => {
     if (typeof slot === "string") {
@@ -104,7 +105,7 @@ function PageNumbers({
     return (
       <Link
         key={slot}
-        href={logsHref({ ...filters, page: slot })}
+        href={hrefTo(slot)}
         scroll={false}
         aria-label={`Page ${slot}`}
         className={cn(CELL, PRESSABLE, NUMBER)}
@@ -130,9 +131,13 @@ function PageNumbers({
  * one, so the server needn't know the screen's width.
  *
  * Every link keeps the filters, so paging works with the back button and a
- * page can be shared like the filters can. The links leave the window's
- * scroll alone, as `PagerNav` keeps the pager in place instead. Shown only
- * once the matching entries fill more than one page.
+ * page can be shared like the filters can. It keeps the moment the page was
+ * read up to as well, so the page it leads to is read up to the same moment:
+ * entries written meanwhile wait behind the new-entries notice rather than
+ * pushing the pages along, which would repeat the end of one page at the top
+ * of the next. The links leave the window's scroll alone, as `PagerNav` keeps
+ * the pager in place instead. Shown only once the matching entries fill more
+ * than one page.
  */
 export function LogPager({ page, filters }: { page: LogPage; filters: LogFilters }) {
   if (page.pageCount <= 1) return null;
@@ -142,7 +147,7 @@ export function LogPager({ page, filters }: { page: LogPage; filters: LogFilters
   const skips = count >= SKIP_FROM;
   const back = skipBack(current);
   const forward = skipForward(current, count);
-  const hrefTo = (target: number) => logsHref({ ...filters, page: target });
+  const hrefTo = (target: number) => logsHref({ ...filters, page: target }, page.readAt);
 
   return (
     <PagerNav
@@ -164,7 +169,7 @@ export function LogPager({ page, filters }: { page: LogPage; filters: LogFilters
           <ChevronLeft aria-hidden className="size-3.5" />
         </Arrow>
         <span className="divide-input hidden items-stretch divide-x min-[720px]:flex">
-          <PageNumbers slots={pageSlots(current, count, 1)} current={current} filters={filters} />
+          <PageNumbers slots={pageSlots(current, count, 1)} current={current} hrefTo={hrefTo} />
         </span>
         <span className="divide-input flex items-stretch divide-x min-[720px]:hidden">
           {skips ? (
@@ -177,7 +182,7 @@ export function LogPager({ page, filters }: { page: LogPage; filters: LogFilters
               {current} of {count}
             </span>
           ) : (
-            <PageNumbers slots={pageSlots(current, count, 0)} current={current} filters={filters} />
+            <PageNumbers slots={pageSlots(current, count, 0)} current={current} hrefTo={hrefTo} />
           )}
         </span>
         <Arrow href={current < count ? hrefTo(current + 1) : null} label="Older">
