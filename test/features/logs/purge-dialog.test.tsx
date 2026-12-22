@@ -11,11 +11,15 @@ import type { LogFilters } from "@/src/shared/lib/schemas/logs";
 
 // `useServerAction` refreshes through the router and reports through sonner,
 // neither of which exists in a test; the action is stood in for, so only the
-// button and its confirmation are tested.
+// button and its confirmation are tested. The address is the page's own, which
+// a test on a page held to a moment sets.
 const refresh = vi.fn();
 const push = vi.fn();
+const replace = vi.fn();
+let searchParams = new URLSearchParams();
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ refresh, push, replace: vi.fn(), back: vi.fn() }),
+  useRouter: () => ({ refresh, push, replace, back: vi.fn() }),
+  useSearchParams: () => searchParams,
 }));
 
 vi.mock("sonner", () => ({
@@ -66,6 +70,20 @@ const FILTERED = {
   filters: filters({ level: ["warn", "error"], source: ["auth"], page: 2 }),
 };
 
+/** The filtered page's filters on a page reached through the pager, held to the moment it was read up to. */
+const HELD = {
+  page: logPage({ matching: 12 }),
+  filters: filters({
+    level: ["warn", "error"],
+    source: ["auth"],
+    page: 2,
+    at: new Date(READ_AT),
+  }),
+};
+
+/** The held page's address. */
+const HELD_ADDRESS = "level=warn&level=error&source=auth&page=2&at=2026-11-17T19%3A30%3A00.000Z";
+
 /** Finds the Purge button.
  *
  * @returns The button.
@@ -99,6 +117,7 @@ function pendingPurge(): { finish: (removed: number) => void } {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  searchParams = new URLSearchParams();
   mockPurge.mockResolvedValue({ ok: true, data: 12 });
 });
 
@@ -279,6 +298,7 @@ describe("PurgeDialog", () => {
       await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
       expect(refresh).toHaveBeenCalledOnce();
       expect(push).not.toHaveBeenCalled();
+      expect(replace).not.toHaveBeenCalled();
     });
 
     it("stays open, reporting the error, when the purge fails", async () => {
@@ -389,6 +409,65 @@ describe("PurgeDialog", () => {
         range: null,
         readAt: READ_AT,
       });
+    });
+  });
+
+  describe("on a page held to a moment", () => {
+    beforeEach(() => {
+      searchParams = new URLSearchParams(HELD_ADDRESS);
+    });
+
+    it("purges every entry counted, then starts a fresh view of the same filters", async () => {
+      render(<PurgeDialog {...HELD} />);
+
+      const dialog = await openConfirmation();
+      await userEvent.click(within(dialog).getByRole("radio", { name: /Every log entry/ }));
+      await userEvent.click(within(dialog).getByRole("button", { name: "Purge 1,204 entries" }));
+
+      expect(mockPurge).toHaveBeenCalledExactlyOnceWith({
+        scope: "all",
+        q: "",
+        level: [],
+        source: [],
+        range: null,
+        readAt: READ_AT,
+      });
+      await waitFor(() =>
+        expect(replace).toHaveBeenCalledExactlyOnceWith("/logs?level=warn&level=error&source=auth")
+      );
+      expect(push).not.toHaveBeenCalled();
+    });
+
+    it("sends the filtered entries' filters without the moment, then clears the filters", async () => {
+      render(<PurgeDialog {...HELD} />);
+
+      const dialog = await openConfirmation();
+      await userEvent.click(within(dialog).getByRole("button", { name: "Purge 12 entries" }));
+
+      expect(mockPurge).toHaveBeenCalledExactlyOnceWith({
+        scope: "filtered",
+        q: "",
+        level: ["warn", "error"],
+        source: ["auth"],
+        range: null,
+        readAt: READ_AT,
+      });
+      await waitFor(() => expect(push).toHaveBeenCalledExactlyOnceWith("/logs"));
+      expect(replace).not.toHaveBeenCalled();
+    });
+
+    it("stays where it is when the purge fails", async () => {
+      mockPurge.mockResolvedValue({ ok: false, error: "Something went wrong. Please try again." });
+      render(<PurgeDialog {...HELD} />);
+
+      const dialog = await openConfirmation();
+      await userEvent.click(within(dialog).getByRole("radio", { name: /Every log entry/ }));
+      await userEvent.click(within(dialog).getByRole("button", { name: "Purge 1,204 entries" }));
+
+      await waitFor(() =>
+        expect(toast.error).toHaveBeenCalledWith("Something went wrong. Please try again.")
+      );
+      expect(replace).not.toHaveBeenCalled();
     });
   });
 

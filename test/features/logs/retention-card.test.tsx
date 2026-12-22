@@ -10,10 +10,14 @@ import type { ActionResult } from "@/src/shared/lib/result";
 
 // `useServerAction` refreshes through the router and reports through sonner,
 // neither of which exists in a test; the actions are stood in for, so only
-// the card is tested.
+// the card is tested. The address is the page's own, which a test on a page
+// held to a moment sets.
 const refresh = vi.fn();
+const replace = vi.fn();
+let searchParams = new URLSearchParams();
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ refresh, push: vi.fn(), replace: vi.fn(), back: vi.fn() }),
+  useRouter: () => ({ refresh, push: vi.fn(), replace, back: vi.fn() }),
+  useSearchParams: () => searchParams,
 }));
 
 vi.mock("sonner", () => ({
@@ -103,8 +107,12 @@ async function pressArrow(user: ReturnType<typeof userEvent.setup>, key: string)
   await user.keyboard(`{/${key}}`);
 }
 
+/** A page of warnings reached through the pager, held to the moment it was read up to. */
+const HELD_ADDRESS = "level=warn&page=3&at=2026-11-17T19%3A30%3A00.000Z";
+
 beforeEach(() => {
   vi.clearAllMocks();
+  searchParams = new URLSearchParams();
   mockSetRetention.mockImplementation(async (days) => ({ ok: true, data: days as never }));
   mockRemoveNow.mockResolvedValue({ ok: true, data: 12 });
 });
@@ -225,6 +233,17 @@ describe("RetentionCard", () => {
         expect(toast.success).toHaveBeenCalledWith("Keeping log entries for 30 days")
       );
       expect(refresh).toHaveBeenCalled();
+      expect(replace).not.toHaveBeenCalled();
+    });
+
+    it("starts a fresh view of the same filters once saved, on a page held to a moment", async () => {
+      searchParams = new URLSearchParams(HELD_ADDRESS);
+      const user = userEvent.setup();
+      render(<RetentionCard status={status()} now={NOW} />);
+
+      await user.click(choice("30 days"));
+
+      await waitFor(() => expect(replace).toHaveBeenCalledExactlyOnceWith("/logs?level=warn"));
     });
 
     it("confirms forever in words", async () => {
@@ -257,6 +276,7 @@ describe("RetentionCard", () => {
         ok: false,
         error: "Something went wrong. Please try again.",
       });
+      searchParams = new URLSearchParams(HELD_ADDRESS);
       const user = userEvent.setup();
       render(<RetentionCard status={status()} now={NOW} />);
 
@@ -268,6 +288,7 @@ describe("RetentionCard", () => {
       await waitFor(() => expect(choice("90 days").getAttribute("aria-checked")).toBe("true"));
       expect(choice("1 year").getAttribute("aria-checked")).toBe("false");
       expect(refresh).not.toHaveBeenCalled();
+      expect(replace).not.toHaveBeenCalled();
     });
 
     it("is one tab stop, landing on the saved choice", async () => {
@@ -493,6 +514,17 @@ describe("RetentionCard", () => {
       expect(mockRemoveNow).toHaveBeenCalledOnce();
       await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Old log entries removed"));
       expect(refresh).toHaveBeenCalled();
+      expect(replace).not.toHaveBeenCalled();
+    });
+
+    it("starts a fresh view of the same filters once done, on a page held to a moment", async () => {
+      searchParams = new URLSearchParams(HELD_ADDRESS);
+      const user = userEvent.setup();
+      render(<RetentionCard status={status({ dueForRemoval: 12 })} now={NOW} />);
+
+      await user.click(screen.getByRole("button", { name: "Remove now" }));
+
+      await waitFor(() => expect(replace).toHaveBeenCalledExactlyOnceWith("/logs?level=warn"));
     });
 
     it("cannot be pressed again while it runs", async () => {
@@ -519,6 +551,7 @@ describe("RetentionCard", () => {
         ok: false,
         error: "Something went wrong. Please try again.",
       });
+      searchParams = new URLSearchParams(HELD_ADDRESS);
       const user = userEvent.setup();
       render(<RetentionCard status={status({ dueForRemoval: 12 })} now={NOW} />);
 
@@ -529,6 +562,7 @@ describe("RetentionCard", () => {
       );
       expect(toast.success).not.toHaveBeenCalled();
       expect(refresh).not.toHaveBeenCalled();
+      expect(replace).not.toHaveBeenCalled();
     });
   });
 });
