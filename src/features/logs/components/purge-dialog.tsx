@@ -26,6 +26,7 @@ import {
 import { purgeLogsAction } from "@/src/features/logs/actions";
 import { entryCount } from "@/src/features/logs/lib/log-format";
 import { logExportHref, logsHref } from "@/src/features/logs/lib/log-links";
+import { useStartAfresh } from "@/src/features/logs/hooks/use-start-afresh";
 
 /** What a purge deletes: the entries the filters match, or every entry. */
 type Scope = LogPurge["scope"];
@@ -108,7 +109,8 @@ function ExportFirstButton({
  * while a filter is on, or every entry, each with the count the page read.
  * The purge deletes only entries written up to the moment those counts were
  * read, so the number on its button is the number deleted. After a purge of
- * the filtered entries the filters are cleared, since they now match nothing.
+ * the filtered entries the filters are cleared, since they now match nothing,
+ * and after a purge of every entry the page starts a fresh view.
  *
  * A click outside closes it, which an alert dialog's primitive never allows,
  * so this is a dialog given the alert dialog's role. It cannot be closed
@@ -120,13 +122,14 @@ function ExportFirstButton({
 export function PurgeDialog({ page, filters }: { page: LogPage; filters: LogFilters }) {
   const runAction = useServerAction();
   const router = useRouter();
+  const startAfresh = useStartAfresh();
   const [open, setOpen] = useState(false);
   const [pending, startTransition] = useTransition();
   const filtered = isFiltered(filters);
   const [scope, setScope] = useState<Scope>("all");
 
   const count = scope === "all" ? page.total : page.matching;
-  const { page: _page, ...narrowing } = filters;
+  const { page: _page, at: _at, ...narrowing } = filters;
   const scoped: LogNarrowing = scope === "all" ? NO_FILTERS : narrowing;
 
   /** Opens the confirmation on the default choice, whatever was chosen last time. */
@@ -145,6 +148,7 @@ export function PurgeDialog({ page, filters }: { page: LogPage; filters: LogFilt
       if (removed === null) return;
       setOpen(false);
       if (scope === "filtered") router.push(logsHref(NO_FILTERS));
+      else startAfresh();
     });
   }
 

@@ -121,8 +121,8 @@ The counts for each level and source ignore the filters, so a filter menu still 
 The counts are read before the entries, so a page past the last can be read as the last rather than coming back empty.
 With no search, the database counts the matches and reads only the page.
 With one, every entry the level, source and range match is read and searched in code by `entryMatches` in `src/server/log-search.ts`, and the page is cut from what holds the text; why it is not matched by the database is in [Logging](./logging.md#reading-the-entries).
-A range reaches back from `readAt`.
-The page also says when its counts were read, as `readAt`, the moment taken just before them; a purge confirmed from the page deletes up to it, and its "Export these first" exports up to it.
+The page also says when its counts were read, as `readAt`: the filters' `at` when they give one earlier than now, which the pager carries from one page to the next, and otherwise the moment taken just before the counts.
+A range reaches back from `readAt`; a purge confirmed from the page deletes up to it, and its "Export these first" exports up to it.
 
 `readLogBatches` is what an export reads.
 It is an async generator that yields the entries the page's filters match, newest first, `LOG_BATCH_SIZE` (500) at a time, ignoring any page, and reads the next batch only when its caller asks for it.

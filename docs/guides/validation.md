@@ -116,7 +116,7 @@ Log entries are written by server code, never typed by the user, so nothing call
 `logFiltersSchema` reads the Logs page's query string, which anyone can edit, and it never refuses one.
 Next passes a parameter given once as a string and a repeated one as an array, so a level or source is read as a list first.
 The search and the range hold one value each, and a list of one is read as its value, since the export route reads its parameters with `getAll`.
-An unknown level, source or range then clears that filter, as does a search that is repeated or over 200 characters, and a page that is not a whole number from 1 reads as the first, so a stale or hand-edited link shows the log rather than an error.
+An unknown level, source or range then clears that filter, as does a search that is repeated or over 200 characters, a page that is not a whole number from 1 reads as the first, and an `at` that is not an ISO 8601 timestamp is dropped, so the page is read up to now; a stale or hand-edited link therefore shows the log rather than an error.
 The page calls `parse` rather than `validate()`, since there is no error to report.
 Writing an address from the filters is the other direction, done by `logsHref` in `src/features/logs/lib/log-links.ts`, and its tests read every address it writes back through this schema.
 

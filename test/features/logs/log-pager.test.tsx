@@ -8,6 +8,9 @@ import { LogPager } from "@/src/features/logs/components/log-pager";
 /** No filters, on the first page. */
 const NO_FILTERS: LogFilters = { q: "", level: [], source: [], range: null, page: 1 };
 
+/** The moment every page here was read up to, as each pager link writes it. */
+const AT = "at=2026-11-17T19%3A30%3A00.000Z";
+
 /** A page of a log of 1,204 matching entries, which fills 25 pages.
  *
  * @param page Which page it is.
@@ -76,8 +79,12 @@ describe("LogPager", () => {
     it("link to the pages either side", () => {
       render(<LogPager page={logPage(3)} filters={NO_FILTERS} />);
 
-      expect(screen.getByRole("link", { name: "Newer" }).getAttribute("href")).toBe("/logs?page=2");
-      expect(screen.getByRole("link", { name: "Older" }).getAttribute("href")).toBe("/logs?page=4");
+      expect(screen.getByRole("link", { name: "Newer" }).getAttribute("href")).toBe(
+        `/logs?page=2&${AT}`
+      );
+      expect(screen.getByRole("link", { name: "Older" }).getAttribute("href")).toBe(
+        `/logs?page=4&${AT}`
+      );
     });
 
     it("show only an arrow, with the name in a tooltip as well", () => {
@@ -89,10 +96,10 @@ describe("LogPager", () => {
       expect(screen.getByRole("link", { name: "Older" }).getAttribute("title")).toBe("Older");
     });
 
-    it("link to the plain address for the first page", () => {
+    it("leave the page number out of the first page's address", () => {
       render(<LogPager page={logPage(2)} filters={NO_FILTERS} />);
 
-      expect(screen.getByRole("link", { name: "Newer" }).getAttribute("href")).toBe("/logs");
+      expect(screen.getByRole("link", { name: "Newer" }).getAttribute("href")).toBe(`/logs?${AT}`);
     });
 
     it("keep the filters", () => {
@@ -104,10 +111,10 @@ describe("LogPager", () => {
       );
 
       expect(screen.getByRole("link", { name: "Newer" }).getAttribute("href")).toBe(
-        "/logs?level=warn&level=error&source=auth"
+        `/logs?level=warn&level=error&source=auth&${AT}`
       );
       expect(screen.getByRole("link", { name: "Older" }).getAttribute("href")).toBe(
-        "/logs?level=warn&level=error&source=auth&page=3"
+        `/logs?level=warn&level=error&source=auth&page=3&${AT}`
       );
     });
 
@@ -117,7 +124,7 @@ describe("LogPager", () => {
       render(<LogPager page={logPage(25)} filters={{ ...NO_FILTERS, page: 90 }} />);
 
       expect(screen.getByRole("link", { name: "Newer" }).getAttribute("href")).toBe(
-        "/logs?page=24"
+        `/logs?page=24&${AT}`
       );
       expect(screen.getByText("1,201-1,204 of 1,204")).toBeDefined();
     });
@@ -141,6 +148,20 @@ describe("LogPager", () => {
     });
   });
 
+  // Every page of one view is read up to the same moment, so entries written
+  // while it is open don't push the pages along.
+  it("carries the moment the page was read up to on every link", () => {
+    render(<LogPager page={logPage(12)} filters={{ ...NO_FILTERS, level: ["warn"], page: 12 }} />);
+
+    const hrefs = screen.getAllByRole("link").map((link) => link.getAttribute("href") ?? "");
+    expect(hrefs.length).toBeGreaterThan(0);
+    for (const href of hrefs) {
+      expect(new URL(href, "http://vecta.test").searchParams.get("at")).toBe(
+        "2026-11-17T19:30:00.000Z"
+      );
+    }
+  });
+
   describe("the page numbers", () => {
     it("show every page in both rows while they all fit", () => {
       render(<LogPager page={shortLogPage(3)} filters={NO_FILTERS} />);
@@ -158,13 +179,13 @@ describe("LogPager", () => {
       ]);
     });
 
-    it("link to each page's address, the first page's being the plain one", () => {
+    it("link to each page's address, leaving the page number out of the first's", () => {
       render(<LogPager page={shortLogPage(3)} filters={NO_FILTERS} />);
 
       const [first] = screen.getAllByRole("link", { name: "Page 1" });
       const [fifth] = screen.getAllByRole("link", { name: "Page 5" });
-      expect(first.getAttribute("href")).toBe("/logs");
-      expect(fifth.getAttribute("href")).toBe("/logs?page=5");
+      expect(first.getAttribute("href")).toBe(`/logs?${AT}`);
+      expect(fifth.getAttribute("href")).toBe(`/logs?page=5&${AT}`);
     });
 
     it("keep the filters", () => {
@@ -173,7 +194,7 @@ describe("LogPager", () => {
       );
 
       const [fifth] = screen.getAllByRole("link", { name: "Page 5" });
-      expect(fifth.getAttribute("href")).toBe("/logs?source=auth&page=5");
+      expect(fifth.getAttribute("href")).toBe(`/logs?source=auth&page=5&${AT}`);
     });
 
     it("mark the current page, which is not a link, and name it as a page", () => {
@@ -219,8 +240,8 @@ describe("LogPager", () => {
 
       const back = screen.getByRole("link", { name: "5 pages newer" });
       const forward = screen.getByRole("link", { name: "5 pages older" });
-      expect(back.getAttribute("href")).toBe("/logs?page=7");
-      expect(forward.getAttribute("href")).toBe("/logs?page=17");
+      expect(back.getAttribute("href")).toBe(`/logs?page=7&${AT}`);
+      expect(forward.getAttribute("href")).toBe(`/logs?page=17&${AT}`);
       expect(back.getAttribute("title")).toBe("5 pages newer");
       expect(forward.getAttribute("title")).toBe("5 pages older");
     });
@@ -228,9 +249,11 @@ describe("LogPager", () => {
     it("go to the first and last pages when fewer than 5 remain", () => {
       render(<LogPager page={logPage(3, { pageCount: 10, matching: 500 })} filters={NO_FILTERS} />);
 
-      expect(screen.getByRole("link", { name: "First page" }).getAttribute("href")).toBe("/logs");
+      expect(screen.getByRole("link", { name: "First page" }).getAttribute("href")).toBe(
+        `/logs?${AT}`
+      );
       expect(screen.getByRole("link", { name: "5 pages older" }).getAttribute("href")).toBe(
-        "/logs?page=8"
+        `/logs?page=8&${AT}`
       );
     });
 

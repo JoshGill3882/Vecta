@@ -5,6 +5,7 @@ import { ChevronDownIcon, Clock } from "lucide-react";
 import { RadioGroup } from "radix-ui";
 
 import { setLogRetentionAction } from "@/src/features/logs/actions";
+import { useStartAfresh } from "@/src/features/logs/hooks/use-start-afresh";
 import { Button } from "@/src/shared/components/ui/button";
 import {
   DropdownMenu,
@@ -144,10 +145,12 @@ function RetentionMenu({
  *
  * The segments are one tab stop, with the arrow keys moving between the
  * choices, as a group of radio buttons works. A choice made in either shows as
- * picked straight away, and goes back if saving it fails.
+ * picked straight away, and goes back if saving it fails. Once it is saved,
+ * the page starts a fresh view.
  */
 export function RetentionChoice({ days }: { days: LogRetentionDays }) {
   const runAction = useServerAction();
+  const startAfresh = useStartAfresh();
   const [shown, setShown] = useOptimistic(days);
   const [, startTransition] = useTransition();
 
@@ -162,7 +165,8 @@ export function RetentionChoice({ days }: { days: LogRetentionDays }) {
     if (next === shown) return;
     startTransition(async () => {
       setShown(next);
-      await runAction(setLogRetentionAction(next), { success: savedMessage(next) });
+      const saved = await runAction(setLogRetentionAction(next), { success: savedMessage(next) });
+      if (saved !== null) startAfresh();
     });
   }
 

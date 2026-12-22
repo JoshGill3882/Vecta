@@ -464,6 +464,7 @@ Between the filters and the list, a notice says when entries matching the filter
 - **Addresses come from `logsHref`** (`src/features/logs/lib/log-links.ts`).
   It writes the search first, then the levels and sources in the menus' order, then the range, and leaves out a filter that is off and the first page, so the same filters always make the same address and an unfiltered log is plain `/logs`.
   A filter change goes back to the first page, since a later page of the new filters may not exist.
+  The moment a page is read up to, `at`, is written only when it is passed on its own, which only the pager does, so a filter change, which spreads the page's filters into a new address, starts a fresh view.
 - **A tick shows before the server answers.**
   The menus render an optimistic copy of the filters (`useOptimistic`), set inside the same `startTransition` as the navigation, so React drops it once the new page arrives.
   A second pick made in the meantime builds on the first.
@@ -492,9 +493,15 @@ Between the filters and the list, a notice says when entries matching the filter
   Both call `focusFilters()` in `log-filter-bar.tsx`, which finds the Level button and the sheet's button by a data attribute rather than an id: the menu names itself by its button's id, and an id of ours would replace it.
   Of the two, it focuses the one with a box on screen, since CSS hides the other.
 - **Paging is links, in one strip** (`log-pager.tsx`): skip back, Newer, the page numbers, Older and skip forward, as one outlined box of cells split by hairlines.
-  Every cell that leads somewhere is a `<Link>` to that page's address, so it behaves like any other link and keeps the filters.
+  Every cell that leads somewhere is a `<Link>` to that page's address, so it behaves like any other link and keeps the filters and the moment the page was read up to.
   At either end an arrow with nowhere to go is a disabled button, since a link cannot be disabled.
   The range and the links follow the page the server shows, which is the last for a page number past it.
+- **Every page of one view is read up to the same moment.**
+  The pager's links carry the page's `readAt` as `at`, such as `/logs?page=2&at=2026-12-22T14%3A05%3A00.000Z`, and `listLogPage` reads the page it opens, and every count on it, up to that moment rather than up to now.
+  Entries written while the reader pages through would otherwise push every page along, repeating the end of one page at the top of the next; held back, they wait behind the new-entries notice, which goes on counting from the same moment.
+  A link to a later page therefore shows the log as it was when the link was made, with the notice counting what has been written since.
+  Anything else that changes the view starts a fresh one, with no `at`: a filter, Clear filters, Show, a purge, the Retention card's two controls, and the Logs button in the top bar.
+  A purge of every entry and the Retention card's controls end with their action's refresh, which on a held page would read up to the held moment again, so once the action has worked they call `useStartAfresh` (`src/features/logs/hooks/use-start-afresh.ts`), which replaces an address naming a moment with the filters' own.
 - **Which numbers show is worked out by `pageSlots`** (`src/features/logs/lib/page-numbers.ts`), a pure function, so its cases are tested by calling it.
   A row has a fixed number of slots, 7 from 720px and 5 on a phone, with a gap counting as one, and every slot is one width, so neither the row nor the arrows move as the reader pages through.
   A gap never stands for a single page: where it would, the row is still at its start or end.
@@ -560,7 +567,7 @@ What a purge deletes and records is in [Logging](./logging.md#purging-entries).
   `AlertDialog` would refuse the click outside; here closing is safe however it happens, since nothing is deleted until the confirm button is pressed.
   It cannot be closed while the purge runs: `onOpenChange` ignores a close while it is pending, and both buttons are disabled.
 - **After a purge it closes and says so in a toast.**
-  A purge of the filtered entries then goes to plain `/logs`, since the filters now match nothing; a purge of every entry keeps the filters on.
+  A purge of the filtered entries then goes to plain `/logs`, since the filters now match nothing; a purge of every entry keeps the filters on, and on a page held to a moment goes to their first page, read up to now.
   A failed purge leaves the confirmation open, with the error in a toast.
 - **The button is disabled when the log is empty.**
 - **Below 520px it shrinks to its icon**, as Export does, with its "Purge…" label `sr-only` there and `title="Purge log entries"` naming it for a pointer.
@@ -576,9 +583,10 @@ How the count is made is in [Logging](./logging.md#entries-written-since-the-pag
   It stops while the tab is hidden and asks straight away when it is shown again, since that is when the reader comes back to look.
 - **A failed check shows nothing**, whether the server errs, the connection drops or the answer is not JSON, and the next check tries again.
   A 401 stops the checks for good, since no later check would be answered differently.
-- **The count goes back to nothing whenever the page is read again**, by Show, a filter, a purge or a change of retention, each of which brings a new `readAt`.
+- **The count goes back to nothing whenever the page is read afresh**, by Show, a filter, a purge, a change of retention or Remove now, each of which brings a new `readAt`.
+  A page change keeps the same `readAt`, so the count carries on from one page to the next.
   The notice compares the `readAt` it last saw in the component body, as the search box does with the search, and a check still in flight from before is aborted, so a stale count never appears.
-- **Show loads the first page of the same filters afresh**: `router.refresh()` on the first page, and a push to its address from any other.
+- **Show loads the first page of the same filters afresh**: `router.refresh()` on a first page whose address names no moment, and a push to the filters' own address from any other, since refreshing an address that names one would read up to it again and show nothing new.
   It is disabled while that loads.
 - **Focus moves to the newest entry once Show has loaded it.**
   The button disappears with the notice, and left alone focus would fall back to the top of the document.
@@ -620,6 +628,7 @@ How retention itself works is in [Logging](./logging.md#retention).
   It is disabled, reading "Removing…", from the press until the action returns.
 - **The last run is shown once there has been one**, as "Last run removed 12 entries at 03:00 today", from `runTime` in `log-format.ts`, which says today or yesterday rather than a date where it can.
 - **The page re-renders after either action** without a cache tag to clear: the Logs page caches nothing, so the actions call `refresh()` from `next/cache`, and `useServerAction` refreshes the router as it does for every action.
+  On a page held to a moment, both controls then move to the filters' own address through `useStartAfresh`, as Purge does, so the page is read up to now.
 
 ## Remembering a preference
 

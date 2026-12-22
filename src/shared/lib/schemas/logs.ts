@@ -96,12 +96,21 @@ export const RANGE_SPANS: Record<LogRange, number> = {
   "30d": 30 * 24 * HOUR,
 };
 
+/** When the Logs page's counts were read, which bounds a purge and its export. */
+export const logReadAtSchema = z.iso.datetime().transform((value) => new Date(value));
+
 /** Reads the Logs page's filters from its query string.
  *
  * Nothing here refuses a request. An unknown level, source or range clears
  * that filter, as does a search that is repeated or too long, and a page that
  * is not a whole number from 1 opens the first, so a stale or hand-edited link
  * still shows the log rather than an error.
+ *
+ * `at` is the moment the page is read up to, which the pager's links carry so
+ * that every page of one view is counted from the same moment, and entries
+ * written since wait behind the new-entries notice rather than shifting the
+ * pages. One that isn't a timestamp, or is given twice, is dropped, and the
+ * page is read up to now.
  */
 export const logFiltersSchema = z.object({
   q: z.preprocess(asOne, z.string().trim().max(LOG_SEARCH_MAX)).catch(""),
@@ -109,6 +118,7 @@ export const logFiltersSchema = z.object({
   source: z.preprocess(asList, z.array(z.enum(LOG_SOURCES))).catch([]),
   range: z.preprocess(asOne, z.enum(LOG_RANGES).nullable()).catch(null),
   page: z.coerce.number().int().min(1).catch(1),
+  at: z.preprocess(asOne, logReadAtSchema.optional()).catch(undefined),
 });
 
 /** The Logs page's filters, once read from the query string. */
@@ -132,8 +142,8 @@ export function logFiltersFromParams(params: URLSearchParams): LogFilters {
   });
 }
 
-/** What the Logs page's filters narrow the log to, without the page being shown. */
-export type LogNarrowing = Omit<LogFilters, "page">;
+/** What the Logs page's filters narrow the log to, without the page being shown or the moment it is read up to. */
+export type LogNarrowing = Omit<LogFilters, "page" | "at">;
 
 /** No filters at all, which match every entry. */
 export const NO_FILTERS: LogNarrowing = { q: "", level: [], source: [], range: null };
@@ -157,9 +167,6 @@ export function isFiltered(filters: LogNarrowing): boolean {
 
 /** What a purge deletes: the entries the filters match, or every entry. */
 export const PURGE_SCOPES = ["filtered", "all"] as const;
-
-/** When the Logs page's counts were read, which bounds a purge and its export. */
-export const logReadAtSchema = z.iso.datetime().transform((value) => new Date(value));
 
 /** Validates a purge before it runs.
  *

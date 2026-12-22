@@ -586,6 +586,86 @@ describe("listLogPage (integration)", () => {
     const { entries } = await listLogPage(filters());
     expect(entries.map((e) => e.source)).toEqual(["auth", "categories"]);
   });
+
+  describe("read up to a moment the address names", () => {
+    /** A moment between the seeded entries and the ones written later, as a page read before those would have been. */
+    const AT = new Date("2026-11-14T09:30:00.000Z");
+    /** When the entries written after that page was read are dated. */
+    const LATER = new Date("2026-11-14T10:00:00.000Z");
+
+    it("reads the page and every count up to that moment, and says it was read then", async () => {
+      await seed([
+        { event: "task.created", level: "info" },
+        { event: "auth.sign_in_failed", level: "warn", createdAt: LATER },
+      ]);
+
+      const result = await listLogPage(filters({ at: AT }));
+      expect(result.entries.map((e) => e.event)).toEqual(["task.created"]);
+      expect(result).toMatchObject({
+        matching: 1,
+        total: 1,
+        levelCounts: { debug: 0, info: 1, warn: 0, error: 0 },
+        sourceCounts: { auth: 0, tasks: 1, categories: 0, system: 0 },
+        readAt: AT.toISOString(),
+      });
+    });
+
+    it("keeps the pages lined up when entries are written after the first was read", async () => {
+      await seed([
+        ...Array.from({ length: LOG_PAGE_SIZE + 10 }, () => ({})),
+        ...Array.from({ length: 3 }, () => ({ createdAt: LATER })),
+      ]);
+
+      const first = await listLogPage(filters({ page: 1, at: AT }));
+      const second = await listLogPage(filters({ page: 2, at: AT }));
+      const ids = [...first.entries, ...second.entries].map((e) => e.id);
+      expect(new Set(ids).size).toBe(LOG_PAGE_SIZE + 10);
+      expect(second.entries.map((e) => e.event)).toEqual(
+        Array.from({ length: 10 }, (_, i) => `test.entry_${9 - i}`)
+      );
+
+      // Read up to now instead, the second page repeats what ended the first,
+      // which is what the moment is carried to prevent.
+      const fresh = await listLogPage(filters({ page: 2 }));
+      expect(fresh.entries[0].id).toBe(first.entries.at(-3)?.id);
+    });
+
+    it("reads a search's matches up to that moment too", async () => {
+      await seed([{ message: "Bought milk" }, { message: "Bought more milk", createdAt: LATER }]);
+
+      const result = await listLogPage(filters({ q: "milk", at: AT }));
+      expect(result.entries.map((e) => e.message)).toEqual(["Bought milk"]);
+      expect(result.matching).toBe(1);
+    });
+
+    it("measures a range back from that moment rather than from now", async () => {
+      await seed([
+        { event: "test.outside", createdAt: hoursBefore(24.01, AT) },
+        { event: "test.inside", createdAt: hoursBefore(23.99, AT) },
+      ]);
+
+      const page = await listLogPage(filters({ range: "24h", at: AT }));
+      expect(page.entries.map((e) => e.event)).toEqual(["test.inside"]);
+    });
+
+    it("reads a moment later than now as now", async () => {
+      // An entry dated ahead of the clock, before the moment asked for, which
+      // reading up to that moment would show although it hasn't happened yet.
+      await seed([
+        { event: "task.created" },
+        { event: "task.deleted", createdAt: new Date(Date.now() + 30 * 60 * 1000) },
+      ]);
+      const ahead = new Date(Date.now() + 60 * 60 * 1000);
+
+      const before = Date.now();
+      const result = await listLogPage(filters({ at: ahead }));
+      const after = Date.now();
+
+      expect(result.entries.map((e) => e.event)).toEqual(["task.created"]);
+      expect(Date.parse(result.readAt)).toBeGreaterThanOrEqual(before);
+      expect(Date.parse(result.readAt)).toBeLessThanOrEqual(after);
+    });
+  });
 });
 
 describe("countLogsSince (integration)", () => {
